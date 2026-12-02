@@ -26,6 +26,7 @@ const HELP = `hongbo — 제주 초등학교 홍보 도우미 (기본 설정은 
   hongbo archive stats [--since …]            학교별·주제별·날짜별 통계
   hongbo archive schools                      보관함에 있는 학교 목록
   hongbo archive export [--since …] [--school …] [--max 30] [--out 파일]   글 엔진 예시 형식으로 내보내기
+  hongbo schools [검색어] [--level 초등학교]     제주 학교 목록에서 찾기 (이름·전화·누리집 주소)
   hongbo list                                활동 폴더 목록과 상태
   hongbo status <폴더>                        활동 하나의 상태
 
@@ -116,6 +117,13 @@ async function main() {
   if (cmd === 'prompt') {
     const dir = require('../lib/draft').ensurePromptFiles();
     return print({ ok: true, dir }, `규칙·예시·연구학교 자료 파일: ${dir}\n(rules.txt, examples.txt, research.txt 를 고치면 다음 글부터 반영됩니다. 파일을 지우면 내장본으로 돌아갑니다)`);
+  }
+
+  if (cmd === 'schools') {
+    const directory = require('../lib/directory');
+    const items = directory.search([sub, ...rest].filter(Boolean).join(' '), { level: args.flags.level, limit: args.flags.limit ? Number(args.flags.limit) : 50 });
+    return print({ ok: true, count: items.length, schools: items },
+      () => items.length ? items.map(s => `${s.name} · ${s.level} · ${s.region} · ${s.phone || '-'} · ${s.url || '(누리집 없음)'}`).join('\n') : '찾는 학교가 없습니다.');
   }
 
   if (cmd === 'list') {

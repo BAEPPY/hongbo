@@ -1,0 +1,1940 @@
+{
+ "fetchedAt": "2026-12-02T07:16:01.187Z",
+ "schools": [
+  {
+   "name": "금호유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-741-2710",
+   "address": "제주특별자치도 제주시 진군남2길 18",
+   "url": "https://school.jje.go.kr/chu",
+   "sysId": "chu"
+  },
+  {
+   "name": "남원유치원",
+   "level": "유치원",
+   "region": "서귀포시",
+   "phone": "064-764-0040",
+   "address": "제주특별자치도 서귀포시 남한로 27",
+   "url": "https://school.jje.go.kr/namwoni",
+   "sysId": "namwoni"
+  },
+  {
+   "name": "동원유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-702-0012",
+   "address": "제주특별자치도 제주시 황새왓길 20",
+   "url": "https://school.jje.go.kr/kid",
+   "sysId": "kid"
+  },
+  {
+   "name": "마야유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-755-3131",
+   "address": "제주특별자치도 제주시 거로남6길 48",
+   "url": "https://school.jje.go.kr/maya",
+   "sysId": "maya"
+  },
+  {
+   "name": "성모유치원",
+   "level": "유치원",
+   "region": "서귀포시",
+   "phone": "064-792-1004",
+   "address": "제주특별자치도 서귀포시 화순중앙로12번길 1",
+   "url": "https://school.jje.go.kr/sungmo",
+   "sysId": "sungmo"
+  },
+  {
+   "name": "성신유치원",
+   "level": "유치원",
+   "region": "서귀포시",
+   "phone": "064-782-3195",
+   "address": "제주특별자치도 서귀포시 고성오조로 120",
+   "url": "https://school.jje.go.kr/sungsin",
+   "sysId": "sungsin"
+  },
+  {
+   "name": "예원유치원",
+   "level": "유치원",
+   "region": "서귀포시",
+   "phone": "064-762-0063",
+   "address": "제주특별자치도 서귀포시 동홍중앙로 28",
+   "url": "https://school.jje.go.kr/yewon",
+   "sysId": "yewon"
+  },
+  {
+   "name": "월랑유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-710-8600",
+   "address": "제주특별자치도 제주시 남녕로 63, 월랑유치원 (노형동)",
+   "url": "https://school.jje.go.kr/wollang-kg",
+   "sysId": "wollang-kg"
+  },
+  {
+   "name": "전원유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-722-5755",
+   "address": "제주특별자치도 제주시 구남동8길 1-6",
+   "url": "https://school.jje.go.kr/jeonwon",
+   "sysId": "jeonwon"
+  },
+  {
+   "name": "제주YMCA유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-758-6844",
+   "address": "제주특별자치도 제주시 관덕로2길 1",
+   "url": "https://school.jje.go.kr/jejuymca",
+   "sysId": "jejuymca"
+  },
+  {
+   "name": "제주관광대학교부속유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-746-9220",
+   "address": "제주특별자치도 제주시 평화로 2755-1",
+   "url": "https://school.jje.go.kr/jtukid",
+   "sysId": "jtukid"
+  },
+  {
+   "name": "제주까리따스유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-702-5425",
+   "address": "제주특별자치도 제주시 인다10길 19",
+   "url": "https://school.jje.go.kr/caritas",
+   "sysId": "caritas"
+  },
+  {
+   "name": "제주영락유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-753-1230",
+   "address": "제주특별자치도 제주시 동광로23길 15",
+   "url": "https://school.jje.go.kr/jejuyn",
+   "sysId": "jejuyn"
+  },
+  {
+   "name": "제주중앙유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-758-7876",
+   "address": "제주특별자치도 제주시 고마로7길 11",
+   "url": "https://school.jje.go.kr/jakid",
+   "sysId": "jakid"
+  },
+  {
+   "name": "제주충신유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-747-2033",
+   "address": "제주특별자치도 제주시 연화로2길 17-6",
+   "url": "https://school.jje.go.kr/jchild",
+   "sysId": "jchild"
+  },
+  {
+   "name": "한라유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-743-0675~6",
+   "address": "제주특별자치도 제주시 국기로2길 18",
+   "url": "https://school.jje.go.kr/halla",
+   "sysId": "halla"
+  },
+  {
+   "name": "한림성모유치원",
+   "level": "유치원",
+   "region": "제주시",
+   "phone": "064-796-3588",
+   "address": "제주특별자치도 제주시 한수풀로 28-4",
+   "url": "https://school.jje.go.kr/hsmo",
+   "sysId": "hsmo"
+  },
+  {
+   "name": "해성유치원",
+   "level": "유치원",
+   "region": "서귀포시",
+   "phone": "064-762-7000",
+   "address": "제주특별자치도 서귀포시 중앙로150번길 17",
+   "url": "https://school.jje.go.kr/haeseong",
+   "sysId": "haeseong"
+  },
+  {
+   "name": "가마초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-9500",
+   "address": "제주특별자치도 서귀포시 표선면 일주동로6285번길 8",
+   "url": "https://school.jje.go.kr/gama",
+   "sysId": "gama"
+  },
+  {
+   "name": "강정초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-8700",
+   "address": "제주특별자치도 서귀포시 말질로 188",
+   "url": "https://school.jje.go.kr/gangjeong",
+   "sysId": "gangjeong"
+  },
+  {
+   "name": "고산초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-793-1800",
+   "address": "제주특별자치도 제주시 한경면 고산로1길 16",
+   "url": "https://school.jje.go.kr/gosan-e",
+   "sysId": "gosan-e"
+  },
+  {
+   "name": "곽금초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-7500",
+   "address": "제주특별자치도 제주시 애월읍 일주서로 6000",
+   "url": "https://school.jje.go.kr/gwakgeum",
+   "sysId": "gwakgeum"
+  },
+  {
+   "name": "광령초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-731-1700",
+   "address": "제주특별자치도 제주시 애월읍 광성로 276",
+   "url": "https://school.jje.go.kr/gwang-r",
+   "sysId": "gwang-r"
+  },
+  {
+   "name": "광양초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-6900",
+   "address": "제주특별자치도 제주시 돈내길 5",
+   "url": "https://school.jje.go.kr/jeju-gwyang",
+   "sysId": "jeju-gwyang"
+  },
+  {
+   "name": "구엄초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-8700",
+   "address": "제주특별자치도 제주시 애월읍 일주서로 6768",
+   "url": "https://school.jje.go.kr/gueom",
+   "sysId": "gueom"
+  },
+  {
+   "name": "구좌중앙초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-7500",
+   "address": "제주특별자치도 제주시 구좌읍 월정7길 1",
+   "url": "https://school.jje.go.kr/kujwa",
+   "sysId": "kujwa"
+  },
+  {
+   "name": "귀덕초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-7700",
+   "address": "제주특별자치도 제주시 한림읍 귀덕14길 14-5",
+   "url": "https://school.jje.go.kr/gwideok",
+   "sysId": "gwideok"
+  },
+  {
+   "name": "금악초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-7200",
+   "address": "제주특별자치도 제주시 한림읍 금악남2길 1",
+   "url": "https://school.jje.go.kr/geumak",
+   "sysId": "geumak"
+  },
+  {
+   "name": "김녕초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-4200",
+   "address": "제주특별자치도 제주시 구좌읍 김녕로 117",
+   "url": "https://school.jje.go.kr/kimnyeong",
+   "sysId": "kimnyeong"
+  },
+  {
+   "name": "남광초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-7500",
+   "address": "제주특별자치도 제주시 남광로 28",
+   "url": "https://school.jje.go.kr/namgwang",
+   "sysId": "namgwang"
+  },
+  {
+   "name": "남원초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-4100",
+   "address": "제주특별자치도 서귀포시 남원읍 태위로 647",
+   "url": "https://school.jje.go.kr/jjnamwon",
+   "sysId": "jjnamwon"
+  },
+  {
+   "name": "납읍초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-3496",
+   "address": "제주특별자치도 제주시 애월읍 납읍로2길 47",
+   "url": "https://school.jje.go.kr/nabeup",
+   "sysId": "nabeup"
+  },
+  {
+   "name": "노형초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-740-8400",
+   "address": "제주특별자치도 제주시 노형로 383",
+   "url": "https://school.jje.go.kr/nohyung",
+   "sysId": "nohyung"
+  },
+  {
+   "name": "대정서초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-794-0782",
+   "address": "제주특별자치도 서귀포시 대정읍 동일 하모로 43",
+   "url": "https://school.jje.go.kr/djseo",
+   "sysId": "djseo"
+  },
+  {
+   "name": "대정초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-786-0700",
+   "address": "제주특별자치도 서귀포시 대정읍 상모대서로 15",
+   "url": "https://school.jje.go.kr/daejung-e",
+   "sysId": "daejung-e"
+  },
+  {
+   "name": "대정초등학교 가파분교장",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-794-7062",
+   "address": "제주특별자치도 서귀포시 대정읍 가파로67번길 45",
+   "url": "https://school.jje.go.kr/gapa",
+   "sysId": "gapa"
+  },
+  {
+   "name": "대흘초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-3600",
+   "address": "제주특별자치도 제주시 조천읍 중산간동로 677",
+   "url": "https://school.jje.go.kr/daehul",
+   "sysId": "daehul"
+  },
+  {
+   "name": "더럭초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-7200",
+   "address": "제주특별자치도 제주시 애월읍 하가로 195",
+   "url": "https://school.jje.go.kr/deoreok",
+   "sysId": "deoreok"
+  },
+  {
+   "name": "덕수초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-795-7300",
+   "address": "제주특별자치도 서귀포시 안덕면 덕수서로 10",
+   "url": "https://school.jje.go.kr/deoksu",
+   "sysId": "deoksu"
+  },
+  {
+   "name": "도남초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-728-0700",
+   "address": "제주특별자치도 제주시 도남로8길 22",
+   "url": "https://school.jje.go.kr/jejudonam",
+   "sysId": "jejudonam"
+  },
+  {
+   "name": "도련초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-9500",
+   "address": "제주특별자치도 제주시 화삼로 104",
+   "url": "https://school.jje.go.kr/doryeon",
+   "sysId": "doryeon"
+  },
+  {
+   "name": "도리초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-4600",
+   "address": "제주특별자치도 제주시 도리로 129",
+   "url": "https://school.jje.go.kr/dori",
+   "sysId": "dori"
+  },
+  {
+   "name": "도순초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-730-0300",
+   "address": "제주특별자치도 서귀포시 도순남로 83",
+   "url": "https://school.jje.go.kr/dosun",
+   "sysId": "dosun"
+  },
+  {
+   "name": "도평초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-740-0103",
+   "address": "제주특별자치도 제주시 도평길 17",
+   "url": "https://school.jje.go.kr/jejudopyeong",
+   "sysId": "jejudopyeong"
+  },
+  {
+   "name": "동광초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-5800",
+   "address": "제주특별자치도 제주시 태성로 6",
+   "url": "https://school.jje.go.kr/donggwang",
+   "sysId": "donggwang"
+  },
+  {
+   "name": "동남초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-786-5800",
+   "address": "제주특별자치도 서귀포시 성산읍 고성오조로 55",
+   "url": "https://school.jje.go.kr/dongnam",
+   "sysId": "dongnam"
+  },
+  {
+   "name": "동홍초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-730-7500",
+   "address": "제주특별자치도 서귀포시 동홍북로 17",
+   "url": "https://school.jje.go.kr/donghong",
+   "sysId": "donghong"
+  },
+  {
+   "name": "동화초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-5700",
+   "address": "제주특별자치도 제주시 동화로1길 44",
+   "url": "https://school.jje.go.kr/donghwa",
+   "sysId": "donghwa"
+  },
+  {
+   "name": "무릉초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-793-5330",
+   "address": "제주특별자치도 서귀포시 대정읍 서삼중로 106",
+   "url": "https://school.jje.go.kr/murung-e",
+   "sysId": "murung-e"
+  },
+  {
+   "name": "물메초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-8000",
+   "address": "제주특별자치도 제주시 애월읍 엄수로 202-4",
+   "url": "https://school.jje.go.kr/mulme",
+   "sysId": "mulme"
+  },
+  {
+   "name": "백록초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-1600",
+   "address": "제주특별자치도 제주시 정존5길 62",
+   "url": "https://school.jje.go.kr/bn",
+   "sysId": "bn"
+  },
+  {
+   "name": "법환초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-8500",
+   "address": "제주특별자치도 서귀포시 이어도로 879",
+   "url": "https://school.jje.go.kr/beophwan",
+   "sysId": "beophwan"
+  },
+  {
+   "name": "보목초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-3500",
+   "address": "제주특별자치도 서귀포시 마소물로8번길 9",
+   "url": "https://school.jje.go.kr/bomok",
+   "sysId": "bomok"
+  },
+  {
+   "name": "보성초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-797-3300",
+   "address": "제주특별자치도 서귀포시 대정읍 추사로55번길 6-1",
+   "url": "https://school.jje.go.kr/jejuboseong",
+   "sysId": "jejuboseong"
+  },
+  {
+   "name": "봉개초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-720-6800",
+   "address": "제주특별자치도 제주시 번영로 484",
+   "url": "https://school.jje.go.kr/bonggae",
+   "sysId": "bonggae"
+  },
+  {
+   "name": "북촌초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-3800",
+   "address": "제주특별자치도 제주시 조천읍 일주동로 1481",
+   "url": "https://school.jje.go.kr/bukchon",
+   "sysId": "bukchon"
+  },
+  {
+   "name": "사계초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-795-7100",
+   "address": "제주특별자치도 서귀포시 안덕면 산방로 346",
+   "url": "https://school.jje.go.kr/sagye",
+   "sysId": "sagye"
+  },
+  {
+   "name": "삼성초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-720-0700",
+   "address": "제주특별자치도 제주시 서광로29길 35",
+   "url": "https://school.jje.go.kr/samsung-e",
+   "sysId": "samsung-e"
+  },
+  {
+   "name": "삼양초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-6800",
+   "address": "제주특별자치도 제주시 지석14길 7",
+   "url": "https://school.jje.go.kr/j-samyang",
+   "sysId": "j-samyang"
+  },
+  {
+   "name": "삼화초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-750-3400",
+   "address": "제주특별자치도 제주시 화삼북로2길 27",
+   "url": "https://school.jje.go.kr/jj-samhwa",
+   "sysId": "jj-samhwa"
+  },
+  {
+   "name": "새서귀초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-730-0700",
+   "address": "제주특별자치도 서귀포시 신서귀로76번길 6-3",
+   "url": "https://school.jje.go.kr/saeseogwi",
+   "sysId": "saeseogwi"
+  },
+  {
+   "name": "서광초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-798-0200",
+   "address": "제주특별자치도 서귀포시 안덕면 중산간서로 1842",
+   "url": "https://school.jje.go.kr/seogwang",
+   "sysId": "seogwang"
+  },
+  {
+   "name": "서귀북초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-760-0300",
+   "address": "제주특별자치도 서귀포시 중앙로 175",
+   "url": "https://school.jje.go.kr/seogwibuk",
+   "sysId": "seogwibuk"
+  },
+  {
+   "name": "서귀서초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-1700",
+   "address": "제주특별자치도 서귀포시 솜반천로 38",
+   "url": "https://school.jje.go.kr/seoguiseo",
+   "sysId": "seoguiseo"
+  },
+  {
+   "name": "서귀중앙초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-731-6200",
+   "address": "제주특별자치도 서귀포시 동문동로 54",
+   "url": "https://school.jje.go.kr/seogwijoongang",
+   "sysId": "seogwijoongang"
+  },
+  {
+   "name": "서귀포초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-4200",
+   "address": "제주특별자치도 서귀포시 솔동산로11번길 17",
+   "url": "https://school.jje.go.kr/seogwipo-e",
+   "sysId": "seogwipo-e"
+  },
+  {
+   "name": "서호초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-3500",
+   "address": "제주특별자치도 서귀포시 호근남로 40",
+   "url": "https://school.jje.go.kr/seoho",
+   "sysId": "seoho"
+  },
+  {
+   "name": "선흘초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-766-6800",
+   "address": "제주특별자치도 제주시 조천읍 선흘동1길 41",
+   "url": "https://school.jje.go.kr/seonheul",
+   "sysId": "seonheul"
+  },
+  {
+   "name": "성산초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-786-4000",
+   "address": "제주특별자치도 서귀포시 성산읍 한도로 217",
+   "url": "https://school.jje.go.kr/jjseongsan",
+   "sysId": "jjseongsan"
+  },
+  {
+   "name": "성읍초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-1800",
+   "address": "제주특별자치도 서귀포시 표선면 성읍민속로 65",
+   "url": "https://school.jje.go.kr/seongeup",
+   "sysId": "seongeup"
+  },
+  {
+   "name": "세화초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-766-6500",
+   "address": "제주특별자치도 제주시 구좌읍 구좌로 65",
+   "url": "https://school.jje.go.kr/sehwa-e",
+   "sysId": "sehwa-e"
+  },
+  {
+   "name": "송당초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-6800",
+   "address": "제주특별자치도 제주시 구좌읍 중산간동로 2218-3",
+   "url": "https://school.jje.go.kr/songdang",
+   "sysId": "songdang"
+  },
+  {
+   "name": "수산초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-6700",
+   "address": "제주특별자치도 서귀포시 성산읍 수시로 9",
+   "url": "https://school.jje.go.kr/jjsusan",
+   "sysId": "jjsusan"
+  },
+  {
+   "name": "수원초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-3100",
+   "address": "제주특별자치도 제주시 한림읍 한림로 822",
+   "url": "https://school.jje.go.kr/suwon",
+   "sysId": "suwon"
+  },
+  {
+   "name": "시흥초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-731-6700",
+   "address": "제주특별자치도 서귀포시 성산읍 시흥상동로 113",
+   "url": "https://school.jje.go.kr/jjsiheung",
+   "sysId": "jjsiheung"
+  },
+  {
+   "name": "신광초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-741-0800",
+   "address": "제주특별자치도 제주시 성신로 25",
+   "url": "https://school.jje.go.kr/jeju-sk",
+   "sysId": "jeju-sk"
+  },
+  {
+   "name": "신례초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-5300",
+   "address": "제주특별자치도 서귀포시 남원읍 중산간동로 7116",
+   "url": "https://school.jje.go.kr/shinrye",
+   "sysId": "shinrye"
+  },
+  {
+   "name": "신산초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-2810",
+   "address": "제주특별자치도 서귀포시 성산읍 일주동로 5104",
+   "url": "https://school.jje.go.kr/sinsan-e",
+   "sysId": "sinsan-e"
+  },
+  {
+   "name": "신제주초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-741-6100",
+   "address": "제주특별자치도 제주시 비월길 29",
+   "url": "https://school.jje.go.kr/shinjeju",
+   "sysId": "shinjeju"
+  },
+  {
+   "name": "신창초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-0700",
+   "address": "제주특별자치도 제주시 한경면 두신로 72",
+   "url": "https://school.jje.go.kr/sinchang-e",
+   "sysId": "sinchang-e"
+  },
+  {
+   "name": "신촌초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-5700",
+   "address": "제주특별자치도 제주시 조천읍 신북로 51",
+   "url": "https://school.jje.go.kr/sinchon",
+   "sysId": "sinchon"
+  },
+  {
+   "name": "아라초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-5900",
+   "address": "제주특별자치도 제주시 중앙로 518",
+   "url": "https://school.jje.go.kr/jejuara",
+   "sysId": "jejuara"
+  },
+  {
+   "name": "안덕초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-797-6300",
+   "address": "제주특별자치도 서귀포시 안덕면 화순로56번길 32",
+   "url": "https://school.jje.go.kr/andeok-e",
+   "sysId": "andeok-e"
+  },
+  {
+   "name": "애월초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-8900",
+   "address": "제주특별자치도 제주시 애월읍 애월로 139-10",
+   "url": "https://school.jje.go.kr/aewol-e",
+   "sysId": "aewol-e"
+  },
+  {
+   "name": "어도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-7600",
+   "address": "제주특별자치도 제주시 애월읍 봉성로 76",
+   "url": "https://school.jje.go.kr/uhdo",
+   "sysId": "uhdo"
+  },
+  {
+   "name": "영평초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-750-5400",
+   "address": "제주특별자치도 제주시 아봉로 225",
+   "url": "https://school.jje.go.kr/yeongpyeonp",
+   "sysId": "yeongpyeonp"
+  },
+  {
+   "name": "예래초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-8100",
+   "address": "제주특별자치도 서귀포시 예래로 210-14",
+   "url": "https://school.jje.go.kr/yerae",
+   "sysId": "yerae"
+  },
+  {
+   "name": "오라초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-720-4400",
+   "address": "제주특별자치도 제주시 연사길 48",
+   "url": "https://school.jje.go.kr/ora",
+   "sysId": "ora"
+  },
+  {
+   "name": "온평초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-2700",
+   "address": "제주특별자치도 서귀포시 성산읍 일주동로 4740",
+   "url": "https://school.jje.go.kr/onpyung",
+   "sysId": "onpyung"
+  },
+  {
+   "name": "외도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-5500",
+   "address": "제주특별자치도 제주시 일주서로 7368",
+   "url": "https://school.jje.go.kr/oedo",
+   "sysId": "oedo"
+  },
+  {
+   "name": "우도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-786-4500",
+   "address": "제주특별자치도 제주시 우도면 우도로 156-11",
+   "url": "https://school.jje.go.kr/udo-e",
+   "sysId": "udo-e"
+  },
+  {
+   "name": "월랑초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-3500",
+   "address": "제주특별자치도 제주시 남녕로 63",
+   "url": "https://school.jje.go.kr/wollang",
+   "sysId": "wollang"
+  },
+  {
+   "name": "위미초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-760-0230",
+   "address": "제주특별자치도 서귀포시 남원읍 태위로 57",
+   "url": "https://school.jje.go.kr/wimi-e",
+   "sysId": "wimi-e"
+  },
+  {
+   "name": "의귀초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-9900",
+   "address": "제주특별자치도 서귀포시 남원읍 한신로 213",
+   "url": "https://school.jje.go.kr/euigwi",
+   "sysId": "euigwi"
+  },
+  {
+   "name": "이도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-5200",
+   "address": "제주특별자치도 제주시 구남동2길 58",
+   "url": "https://school.jje.go.kr/ido",
+   "sysId": "ido"
+  },
+  {
+   "name": "인화초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-730-0900",
+   "address": "제주특별자치도 제주시 신산로15길 35",
+   "url": "https://school.jje.go.kr/inhwa",
+   "sysId": "inhwa"
+  },
+  {
+   "name": "일도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-750-2900",
+   "address": "제주특별자치도 제주시 삼성로9길 27",
+   "url": "https://school.jje.go.kr/ildo",
+   "sysId": "ildo"
+  },
+  {
+   "name": "장전초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-798-2200",
+   "address": "제주특별자치도 제주시 애월읍 장전로 122",
+   "url": "https://school.jje.go.kr/jangjeon",
+   "sysId": "jangjeon"
+  },
+  {
+   "name": "재릉초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-5700",
+   "address": "제주특별자치도 제주시 한림읍 한림로 288-18",
+   "url": "https://school.jje.go.kr/jaereung",
+   "sysId": "jaereung"
+  },
+  {
+   "name": "저청초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-798-1600",
+   "address": "제주특별자치도 제주시 한경면 중산간서로 3591",
+   "url": "https://school.jje.go.kr/jeocheong-e",
+   "sysId": "jeocheong-e"
+  },
+  {
+   "name": "제주남초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-3700",
+   "address": "제주특별자치도 제주시 남성로 149",
+   "url": "https://school.jje.go.kr/jejunam",
+   "sysId": "jejunam"
+  },
+  {
+   "name": "제주대학교교육대학부설초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-755-0051",
+   "address": "제주특별자치도 제주시 일주동로 61",
+   "url": "https://school.jje.go.kr/jejubuseol",
+   "sysId": "jejubuseol"
+  },
+  {
+   "name": "제주동초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-754-0505",
+   "address": "제주특별자치도 제주시 동문로 65",
+   "url": "https://school.jje.go.kr/jejudong-e",
+   "sysId": "jejudong-e"
+  },
+  {
+   "name": "제주북초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-717-3300",
+   "address": "제주특별자치도 제주시 중앙로8길 18",
+   "url": "https://school.jje.go.kr/jejubuk",
+   "sysId": "jejubuk"
+  },
+  {
+   "name": "제주서초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-720-7300",
+   "address": "제주특별자치도 제주시 성화로6길 51",
+   "url": "https://school.jje.go.kr/jeju-seo",
+   "sysId": "jeju-seo"
+  },
+  {
+   "name": "제주중앙초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-729-3800",
+   "address": "제주특별자치도 제주시 서사로18길 40",
+   "url": "https://school.jje.go.kr/jejujungang",
+   "sysId": "jejujungang"
+  },
+  {
+   "name": "제주첨단초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "",
+   "address": "제주특별자치도 제주시 월평동 717-2",
+   "url": "https://school.jje.go.kr/cheomdan-e",
+   "sysId": "cheomdan-e"
+  },
+  {
+   "name": "조천초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-783-4702",
+   "address": "제주특별자치도 제주시 조천읍 신북로 195",
+   "url": "https://school.jje.go.kr/jocheon-e",
+   "sysId": "jocheon-e"
+  },
+  {
+   "name": "종달초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-766-1600",
+   "address": "제주특별자치도 제주시 구좌읍 종달로7길 5",
+   "url": "https://school.jje.go.kr/jongdal",
+   "sysId": "jongdal"
+  },
+  {
+   "name": "중문초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-730-5600",
+   "address": "제주특별자치도 서귀포시 천제연로 231",
+   "url": "https://school.jje.go.kr/jungmun-e",
+   "sysId": "jungmun-e"
+  },
+  {
+   "name": "창천초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-793-5600",
+   "address": "제주특별자치도 서귀포시 안덕면 창천중앙로 12",
+   "url": "https://school.jje.go.kr/changcheon",
+   "sysId": "changcheon"
+  },
+  {
+   "name": "추자초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-742-8431",
+   "address": "제주특별자치도 제주시 추자면 대서3길 10",
+   "url": "https://school.jje.go.kr/chuja-e",
+   "sysId": "chuja-e"
+  },
+  {
+   "name": "태흥초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-766-5000",
+   "address": "제주특별자치도 서귀포시 남원읍 태위로 915",
+   "url": "https://school.jje.go.kr/taeheung",
+   "sysId": "taeheung"
+  },
+  {
+   "name": "토산초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-9200",
+   "address": "제주특별자치도 서귀포시 표선면 토산중앙로 68-9",
+   "url": "https://school.jje.go.kr/tosan",
+   "sysId": "tosan"
+  },
+  {
+   "name": "토평초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-4700",
+   "address": "제주특별자치도 서귀포시 토평남로 86",
+   "url": "https://school.jje.go.kr/topyeong",
+   "sysId": "topyeong"
+  },
+  {
+   "name": "평대초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-750-6800",
+   "address": "제주특별자치도 제주시 구좌읍 일주동로 2979",
+   "url": "https://school.jje.go.kr/pyungdae",
+   "sysId": "pyungdae"
+  },
+  {
+   "name": "표선초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-786-4800",
+   "address": "제주특별자치도 서귀포시 표선면 표선동서로 293",
+   "url": "https://school.jje.go.kr/pyoseon-e",
+   "sysId": "pyoseon-e"
+  },
+  {
+   "name": "풍천초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-786-5600",
+   "address": "제주특별자치도 서귀포시 성산읍 풍천로 18",
+   "url": "https://school.jje.go.kr/pungcheon",
+   "sysId": "pungcheon"
+  },
+  {
+   "name": "하귀일초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-795-0800",
+   "address": "제주특별자치도 제주시 애월읍 하귀9길 42",
+   "url": "https://school.jje.go.kr/hagwiil",
+   "sysId": "hagwiil"
+  },
+  {
+   "name": "하귀초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-713-4005",
+   "address": "제주특별자치도 제주시 애월읍 하귀로 44",
+   "url": "https://school.jje.go.kr/hagwi",
+   "sysId": "hagwi"
+  },
+  {
+   "name": "하도초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-9600",
+   "address": "제주특별자치도 제주시 구좌읍 일주동로 3378",
+   "url": "https://school.jje.go.kr/hado",
+   "sysId": "hado"
+  },
+  {
+   "name": "하례초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-760-5600",
+   "address": "제주특별자치도 서귀포시 남원읍 일주동로 8002",
+   "url": "https://school.jje.go.kr/harye",
+   "sysId": "harye"
+  },
+  {
+   "name": "하원초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-735-7800",
+   "address": "제주특별자치도 서귀포시 월평하원로 149",
+   "url": "https://school.jje.go.kr/jjhawon",
+   "sysId": "jjhawon"
+  },
+  {
+   "name": "한동초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-766-8200",
+   "address": "제주특별자치도 제주시 구좌읍 일주동로 2831",
+   "url": "https://school.jje.go.kr/handong",
+   "sysId": "handong"
+  },
+  {
+   "name": "한라초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-740-9500",
+   "address": "제주특별자치도 제주시 연화로 42",
+   "url": "https://school.jje.go.kr/halla-e",
+   "sysId": "halla-e"
+  },
+  {
+   "name": "한림초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-3000",
+   "address": "제주특별자치도 제주시 한림읍 한림로4길 16",
+   "url": "https://school.jje.go.kr/hallim-e",
+   "sysId": "hallim-e"
+  },
+  {
+   "name": "한마음초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-780-2300",
+   "address": "제주특별자치도 서귀포시 표선면 한마음초등로 408",
+   "url": "https://school.jje.go.kr/hanmaum",
+   "sysId": "hanmaum"
+  },
+  {
+   "name": "한천초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-750-7300",
+   "address": "제주특별자치도 제주시 남성로11길 22",
+   "url": "https://school.jje.go.kr/hancheon",
+   "sysId": "hancheon"
+  },
+  {
+   "name": "함덕초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-780-4500",
+   "address": "제주특별자치도 제주시 조천읍 일주동로 1231",
+   "url": "https://school.jje.go.kr/hamdeok-e",
+   "sysId": "hamdeok-e"
+  },
+  {
+   "name": "해안초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-797-8400",
+   "address": "제주특별자치도 제주시 해안마을길 76",
+   "url": "https://school.jje.go.kr/haeahn",
+   "sysId": "haeahn"
+  },
+  {
+   "name": "화북초등학교",
+   "level": "초등학교",
+   "region": "제주시",
+   "phone": "064-720-7500",
+   "address": "제주특별자치도 제주시 일주동로 157",
+   "url": "https://school.jje.go.kr/hwabug",
+   "sysId": "hwabug"
+  },
+  {
+   "name": "효돈초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-760-1800",
+   "address": "제주특별자치도 서귀포시 효돈로 161",
+   "url": "https://school.jje.go.kr/hyodon-e",
+   "sysId": "hyodon-e"
+  },
+  {
+   "name": "흥산초등학교",
+   "level": "초등학교",
+   "region": "서귀포시",
+   "phone": "064-730-2800",
+   "address": "제주특별자치도 서귀포시 남원읍 일주동로 6642",
+   "url": "https://school.jje.go.kr/heungsan",
+   "sysId": "heungsan"
+  },
+  {
+   "name": "고산중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-795-8260",
+   "address": "제주특별자치도 제주시 한경면 용고로 70",
+   "url": "https://school.jje.go.kr/gosan",
+   "sysId": "gosan"
+  },
+  {
+   "name": "귀일중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-766-8100",
+   "address": "제주특별자치도 제주시 애월읍 항몽로 44",
+   "url": "https://school.jje.go.kr/kwiil",
+   "sysId": "kwiil"
+  },
+  {
+   "name": "김녕중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-786-0800",
+   "address": "제주특별자치도 제주시 구좌읍 김녕로 118-20",
+   "url": "https://school.jje.go.kr/gimnyeong",
+   "sysId": "gimnyeong"
+  },
+  {
+   "name": "남원중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-766-7500",
+   "address": "제주특별자치도 서귀포시 남원읍 남한로 36",
+   "url": "https://school.jje.go.kr/namwon",
+   "sysId": "namwon"
+  },
+  {
+   "name": "남주중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-730-6100",
+   "address": "제주특별자치도 서귀포시 동홍로303번길 14",
+   "url": "https://school.jje.go.kr/namju-m",
+   "sysId": "namju-m"
+  },
+  {
+   "name": "노형중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-740-8901",
+   "address": "제주특별자치도 제주시 노형1길 28",
+   "url": "https://school.jje.go.kr/nohyeong",
+   "sysId": "nohyeong"
+  },
+  {
+   "name": "대정중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-798-0700",
+   "address": "제주특별자치도 서귀포시 대정읍 비행장로 18",
+   "url": "https://school.jje.go.kr/daejung-m",
+   "sysId": "daejung-m"
+  },
+  {
+   "name": "무릉중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-793-5300",
+   "address": "제주특별자치도 서귀포시 대정읍 서삼중로 106",
+   "url": "https://school.jje.go.kr/murung-m",
+   "sysId": "murung-m"
+  },
+  {
+   "name": "서귀중앙여자중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-730-5100",
+   "address": "제주특별자치도 서귀포시 중앙로 120",
+   "url": "https://school.jje.go.kr/sgja-g",
+   "sysId": "sgja-g"
+  },
+  {
+   "name": "서귀포대신중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-735-4600",
+   "address": "제주특별자치도 서귀포시 신중로13번길 15",
+   "url": "https://school.jje.go.kr/daesin",
+   "sysId": "daesin"
+  },
+  {
+   "name": "서귀포여자중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-730-8700",
+   "address": "제주특별자치도 서귀포시 일주동로 8820",
+   "url": "https://school.jje.go.kr/seogwipo-g",
+   "sysId": "seogwipo-g"
+  },
+  {
+   "name": "서귀포중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-730-7900",
+   "address": "제주특별자치도 서귀포시 태평로 474",
+   "url": "https://school.jje.go.kr/seogwipo-m",
+   "sysId": "seogwipo-m"
+  },
+  {
+   "name": "서빛중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "",
+   "address": "제주특별자치도 제주시 외도일동 55번지 외",
+   "url": "https://school.jje.go.kr/seobit",
+   "sysId": "seobit"
+  },
+  {
+   "name": "성산중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-784-0661",
+   "address": "제주특별자치도 서귀포시 성산읍 일주동로 4316",
+   "url": "https://school.jje.go.kr/ss",
+   "sysId": "ss"
+  },
+  {
+   "name": "세화중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-786-5700",
+   "address": "제주특별자치도 제주시 구좌읍 일주동로 3132",
+   "url": "https://school.jje.go.kr/sehwa-m",
+   "sysId": "sehwa-m"
+  },
+  {
+   "name": "신산중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-780-2800",
+   "address": "제주특별자치도 서귀포시 성산읍 일주동로 5104",
+   "url": "https://school.jje.go.kr/sinsan-m",
+   "sysId": "sinsan-m"
+  },
+  {
+   "name": "신성여자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-729-7400",
+   "address": "제주특별자치도 제주시 아봉로 174-5",
+   "url": "https://school.jje.go.kr/shinseong-m",
+   "sysId": "shinseong-m"
+  },
+  {
+   "name": "신엄중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-798-7900",
+   "address": "제주특별자치도 제주시 애월읍 일주서로 6711",
+   "url": "https://school.jje.go.kr/shinum",
+   "sysId": "shinum"
+  },
+  {
+   "name": "신창중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-795-0700",
+   "address": "제주특별자치도 제주시 한경면 두신로 72",
+   "url": "https://school.jje.go.kr/sinchang-m",
+   "sysId": "sinchang-m"
+  },
+  {
+   "name": "아라중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-750-6700",
+   "address": "제주특별자치도 제주시 간월동로 30",
+   "url": "https://school.jje.go.kr/ara",
+   "sysId": "ara"
+  },
+  {
+   "name": "안덕중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-735-7700",
+   "address": "제주특별자치도 서귀포시 안덕면 화순로 74",
+   "url": "https://school.jje.go.kr/andeok-m",
+   "sysId": "andeok-m"
+  },
+  {
+   "name": "애월중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-740-0700",
+   "address": "제주특별자치도 제주시 애월읍 애월로15길 8",
+   "url": "https://school.jje.go.kr/aewol-m",
+   "sysId": "aewol-m"
+  },
+  {
+   "name": "오름중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-754-9400",
+   "address": "제주특별자치도 제주시 화삼북로 110",
+   "url": "https://school.jje.go.kr/oreum",
+   "sysId": "oreum"
+  },
+  {
+   "name": "오현중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-766-1300",
+   "address": "제주특별자치도 제주시 일주동로 101",
+   "url": "https://school.jje.go.kr/ohyun-m",
+   "sysId": "ohyun-m"
+  },
+  {
+   "name": "우도중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-786-4500",
+   "address": "제주특별자치도 제주시 우도면 우도로 156-11",
+   "url": "https://school.jje.go.kr/udo-m",
+   "sysId": "udo-m"
+  },
+  {
+   "name": "위미중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-797-7300",
+   "address": "제주특별자치도 서귀포시 남원읍 위미상원북로 34",
+   "url": "https://school.jje.go.kr/wimi-m",
+   "sysId": "wimi-m"
+  },
+  {
+   "name": "저청중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-798-1600",
+   "address": "제주특별자치도 제주시 한경면 중산간서로 3590",
+   "url": "https://school.jje.go.kr/jeocheong-m",
+   "sysId": "jeocheong-m"
+  },
+  {
+   "name": "제주대학교사범대학부설중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-754-6200",
+   "address": "제주특별자치도 제주시 용담로7길 33",
+   "url": "https://school.jje.go.kr/jnum",
+   "sysId": "jnum"
+  },
+  {
+   "name": "제주동여자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-754-7900",
+   "address": "제주특별자치도 제주시 천수로 24",
+   "url": "https://school.jje.go.kr/hansol",
+   "sysId": "hansol"
+  },
+  {
+   "name": "제주동중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-741-0100",
+   "address": "제주특별자치도 제주시 동화로 12-1",
+   "url": "https://school.jje.go.kr/jejudong-m",
+   "sysId": "jejudong-m"
+  },
+  {
+   "name": "제주서중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-754-8400",
+   "address": "제주특별자치도 제주시 일주서로 7811",
+   "url": "https://school.jje.go.kr/jejuseo",
+   "sysId": "jejuseo"
+  },
+  {
+   "name": "제주여자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-729-1300",
+   "address": "제주특별자치도 제주시 구산로 50",
+   "url": "https://school.jje.go.kr/jeju-girls",
+   "sysId": "jeju-girls"
+  },
+  {
+   "name": "제주제일중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-750-3200",
+   "address": "제주특별자치도 제주시 남광로 33",
+   "url": "https://school.jje.go.kr/jeil-m",
+   "sysId": "jeil-m"
+  },
+  {
+   "name": "제주중앙여자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-710-9700",
+   "address": "제주특별자치도 제주시 서사로11길 8",
+   "url": "https://school.jje.go.kr/jag",
+   "sysId": "jag"
+  },
+  {
+   "name": "제주중앙중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-728-0800",
+   "address": "제주특별자치도 제주시 선덕로5길 37",
+   "url": "https://school.jje.go.kr/jungang-m",
+   "sysId": "jungang-m"
+  },
+  {
+   "name": "제주중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-750-7000",
+   "address": "제주특별자치도 제주시 서문로 47",
+   "url": "https://school.jje.go.kr/jeju-m",
+   "sysId": "jeju-m"
+  },
+  {
+   "name": "제주첨단중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "",
+   "address": "제주특별자치도 제주시 월평동 717-2",
+   "url": "https://school.jje.go.kr/cheomdan-m",
+   "sysId": "cheomdan-m"
+  },
+  {
+   "name": "조천중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-780-0770",
+   "address": "제주특별자치도 제주시 조천읍 신북로 31",
+   "url": "https://school.jje.go.kr/jocheon-m",
+   "sysId": "jocheon-m"
+  },
+  {
+   "name": "중문중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-766-0100",
+   "address": "제주특별자치도 서귀포시 천제연로232번길 10",
+   "url": "https://school.jje.go.kr/jungmun-m",
+   "sysId": "jungmun-m"
+  },
+  {
+   "name": "추자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-742-3933",
+   "address": "제주특별자치도 제주시 추자면 신양3길 15",
+   "url": "https://school.jje.go.kr/chuja-m",
+   "sysId": "chuja-m"
+  },
+  {
+   "name": "탐라중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-754-5000",
+   "address": "제주특별자치도 제주시 신설로 56",
+   "url": "https://school.jje.go.kr/tamna",
+   "sysId": "tamna"
+  },
+  {
+   "name": "표선중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-780-7400",
+   "address": "제주특별자치도 서귀포시 표선면 표선중앙로 31",
+   "url": "https://school.jje.go.kr/pyoseon-m",
+   "sysId": "pyoseon-m"
+  },
+  {
+   "name": "한라중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-766-3100",
+   "address": "제주특별자치도 제주시 과원북2길 24",
+   "url": "https://school.jje.go.kr/halla-m",
+   "sysId": "halla-m"
+  },
+  {
+   "name": "한림여자중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-795-0200",
+   "address": "제주특별자치도 제주시 한림읍 한림로 604",
+   "url": "https://school.jje.go.kr/hallim-g",
+   "sysId": "hallim-g"
+  },
+  {
+   "name": "한림중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-797-7141",
+   "address": "제주특별자치도 제주시 한림읍 명월성로 21",
+   "url": "https://school.jje.go.kr/hallim-m",
+   "sysId": "hallim-m"
+  },
+  {
+   "name": "함덕중학교",
+   "level": "중학교",
+   "region": "제주시",
+   "phone": "064-780-5800",
+   "address": "제주특별자치도 제주시 조천읍 일주동로 1234",
+   "url": "https://school.jje.go.kr/hamdok",
+   "sysId": "hamdok"
+  },
+  {
+   "name": "효돈중학교",
+   "level": "중학교",
+   "region": "서귀포시",
+   "phone": "064-730-0201",
+   "address": "제주특별자치도 서귀포시 효돈로 207",
+   "url": "https://school.jje.go.kr/hyodon-m",
+   "sysId": "hyodon-m"
+  },
+  {
+   "name": "남녕고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-717-6123",
+   "address": "제주특별자치도 제주시 도령로 55",
+   "url": "https://school.jje.go.kr/namnyeong",
+   "sysId": "namnyeong"
+  },
+  {
+   "name": "남주고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-730-6000",
+   "address": "제주특별자치도 서귀포시 동홍로303번길 14",
+   "url": "https://school.jje.go.kr/namju-h",
+   "sysId": "namju-h"
+  },
+  {
+   "name": "대기고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-721-5142",
+   "address": "제주특별자치도 제주시 번영로 453-6",
+   "url": "https://school.jje.go.kr/daykey",
+   "sysId": "daykey"
+  },
+  {
+   "name": "대정고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-730-0100",
+   "address": "제주특별자치도 서귀포시 대정읍 일주서로2498번길 21",
+   "url": "https://school.jje.go.kr/daejeong",
+   "sysId": "daejeong"
+  },
+  {
+   "name": "대정여자고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-730-5300",
+   "address": "제주특별자치도 서귀포시 대정읍 대한로88번길 82-22",
+   "url": "https://school.jje.go.kr/djgirls",
+   "sysId": "djgirls"
+  },
+  {
+   "name": "삼성여자고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-760-5400",
+   "address": "제주특별자치도 서귀포시 검은여로 151",
+   "url": "https://school.jje.go.kr/samsung-g",
+   "sysId": "samsung-g"
+  },
+  {
+   "name": "서귀포고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-730-6300",
+   "address": "제주특별자치도 서귀포시 중앙로 140",
+   "url": "https://school.jje.go.kr/seogwipo",
+   "sysId": "seogwipo"
+  },
+  {
+   "name": "서귀포산업과학고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-730-5500",
+   "address": "제주특별자치도 서귀포시 516로 501",
+   "url": "https://school.jje.go.kr/sis",
+   "sysId": "sis"
+  },
+  {
+   "name": "서귀포여자고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-766-1100",
+   "address": "제주특별자치도 서귀포시 태평로 80",
+   "url": "https://school.jje.go.kr/sgpo",
+   "sysId": "sgpo"
+  },
+  {
+   "name": "성산고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-786-5000",
+   "address": "제주특별자치도 서귀포시 성산읍 한도로 79-17",
+   "url": "https://school.jje.go.kr/jejuss",
+   "sysId": "jejuss"
+  },
+  {
+   "name": "세화고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-780-1606",
+   "address": "제주특별자치도 제주시 구좌읍 세종로 26",
+   "url": "https://school.jje.go.kr/sehwa-h",
+   "sysId": "sehwa-h"
+  },
+  {
+   "name": "신성여자고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-729-7300",
+   "address": "제주특별자치도 제주시 아봉로 174-1",
+   "url": "https://school.jje.go.kr/shinseong-h",
+   "sysId": "shinseong-h"
+  },
+  {
+   "name": "애월고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-797-5100",
+   "address": "제주특별자치도 제주시 애월읍 일주서로 6372-20",
+   "url": "https://school.jje.go.kr/aewol-h",
+   "sysId": "aewol-h"
+  },
+  {
+   "name": "영주고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-729-6200",
+   "address": "제주특별자치도 제주시 첨단동길 92",
+   "url": "https://school.jje.go.kr/jyj",
+   "sysId": "jyj"
+  },
+  {
+   "name": "오현고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-754-0800",
+   "address": "제주특별자치도 제주시 일주동로 101",
+   "url": "https://school.jje.go.kr/ohyun-h",
+   "sysId": "ohyun-h"
+  },
+  {
+   "name": "제주고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-750-4114",
+   "address": "제주특별자치도 제주시 1100로 3213",
+   "url": "https://school.jje.go.kr/jeju",
+   "sysId": "jeju"
+  },
+  {
+   "name": "제주과학고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-754-0700",
+   "address": "제주특별자치도 제주시 산록북로 421-1",
+   "url": "https://school.jje.go.kr/jeju-s",
+   "sysId": "jeju-s"
+  },
+  {
+   "name": "제주대학교사범대학부설고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-754-6500",
+   "address": "제주특별자치도 제주시 용담로 65",
+   "url": "https://school.jje.go.kr/jnuh",
+   "sysId": "jnuh"
+  },
+  {
+   "name": "제주미래고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "",
+   "address": "제주특별자치도 제주시 1100로 3213 (노형동)",
+   "url": "https://school.jje.go.kr/mirae",
+   "sysId": "mirae"
+  },
+  {
+   "name": "제주여자고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-728-0100",
+   "address": "제주특별자치도 제주시 구산로 50",
+   "url": "https://school.jje.go.kr/jeju-g",
+   "sysId": "jeju-g"
+  },
+  {
+   "name": "제주여자상업고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-754-0100",
+   "address": "제주특별자치도 제주시 동문로 89-1",
+   "url": "https://school.jje.go.kr/jejugc",
+   "sysId": "jejugc"
+  },
+  {
+   "name": "제주외국어고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-717-7700",
+   "address": "제주특별자치도 제주시 애월읍 고성남길 34",
+   "url": "https://school.jje.go.kr/jejufl",
+   "sysId": "jejufl"
+  },
+  {
+   "name": "제주제일고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-740-8200",
+   "address": "제주특별자치도 제주시 진군길 22",
+   "url": "https://school.jje.go.kr/jeil-h",
+   "sysId": "jeil-h"
+  },
+  {
+   "name": "제주중앙고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-721-1152",
+   "address": "제주특별자치도 제주시 아봉로 323",
+   "url": "https://school.jje.go.kr/jja",
+   "sysId": "jja"
+  },
+  {
+   "name": "제주중앙여자고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-717-3100",
+   "address": "제주특별자치도 제주시 구남동5길 11",
+   "url": "https://school.jje.go.kr/jungang-h",
+   "sysId": "jungang-h"
+  },
+  {
+   "name": "중문고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-735-7400",
+   "address": "제주특별자치도 서귀포시 일주서로570번길 19",
+   "url": "https://school.jje.go.kr/jungmun-h",
+   "sysId": "jungmun-h"
+  },
+  {
+   "name": "표선고등학교",
+   "level": "고등학교",
+   "region": "서귀포시",
+   "phone": "064-786-5500",
+   "address": "제주특별자치도 서귀포시 표선면 표선중앙로 22-15",
+   "url": "https://school.jje.go.kr/jjps",
+   "sysId": "jjps"
+  },
+  {
+   "name": "한국뷰티고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-795-8200",
+   "address": "제주특별자치도 제주시 한경면 용고로 70",
+   "url": "https://school.jje.go.kr/kbeauty",
+   "sysId": "kbeauty"
+  },
+  {
+   "name": "한림고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-795-5500",
+   "address": "제주특별자치도 제주시 한림읍 월계로 74",
+   "url": "https://school.jje.go.kr/hallim-h",
+   "sysId": "hallim-h"
+  },
+  {
+   "name": "한림항공우주고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-797-3200",
+   "address": "제주특별자치도 제주시 한림읍 한림중앙로 87",
+   "url": "https://school.jje.go.kr/hallim-th",
+   "sysId": "hallim-th"
+  },
+  {
+   "name": "함덕고등학교",
+   "level": "고등학교",
+   "region": "제주시",
+   "phone": "064-780-7800",
+   "address": "제주특별자치도 제주시 조천읍 신흥로 9",
+   "url": "https://school.jje.go.kr/hamdeok-h",
+   "sysId": "hamdeok-h"
+  },
+  {
+   "name": "서귀포온성학교",
+   "level": "특수학교",
+   "region": "서귀포시",
+   "phone": "064-760-8000",
+   "address": "제주특별자치도 서귀포시 516로 447-10",
+   "url": "https://school.jje.go.kr/onseong",
+   "sysId": "onseong"
+  },
+  {
+   "name": "제주영송학교",
+   "level": "특수학교",
+   "region": "제주시",
+   "phone": "064-748-2064",
+   "address": "제주특별자치도 제주시 애월읍 광령중길 126-3",
+   "url": "https://school.jje.go.kr/youngsong",
+   "sysId": "youngsong"
+  },
+  {
+   "name": "제주영지학교",
+   "level": "특수학교",
+   "region": "제주시",
+   "phone": "064-728-1100",
+   "address": "제주특별자치도 제주시 간월동로3길 15",
+   "url": "https://school.jje.go.kr/youngji",
+   "sysId": "youngji"
+  },
+  {
+   "name": "제주온라인학교",
+   "level": "기타",
+   "region": "제주시",
+   "phone": "064-711-4412",
+   "address": "제주특별자치도 제주시 1100로 3213 (노형동)",
+   "url": "https://school.jje.go.kr/jejuon",
+   "sysId": "jejuon"
+  }
+ ]
+}

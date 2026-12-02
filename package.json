@@ -4,11 +4,16 @@
   "description": "제주 초등학교 홍보 도우미 — 교육청 학교소식을 모든 학교 대상으로 모아 보관, 사진 폴더로 홍보글 초안, 오픈클로(OpenClaw)로 승인·게시",
   "private": true,
   "license": "UNLICENSED",
-  "bin": { "hongbo": "bin/hongbo.js" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "hongbo": "bin/hongbo.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "sync-engine": "node scripts/sync-engine.js"
+    "sync-engine": "node scripts/sync-engine.js",
+    "schools": "node scripts/build-school-list.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
