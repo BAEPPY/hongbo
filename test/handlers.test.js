@@ -245,3 +245,56 @@ test('점검: 결과는 화면으로 요약만 가고, 보고서는 파일로 �
   await app.dispose();
   assert.deepEqual(calls.map(c => c[0]), ['start', 'capture', 'stop']);       // 이미 멈춘 점검을 또 멈추지 않는다
 });
+
+test('전체 읽기: 뒤에서 돌면서 진행 상황을 알리고, 그동안 수집은 쉰다', async () => {
+  const { h, events, app } = await fresh();
+  const started = await h['backfill:start']();
+  assert.equal(started.running, true);
+  assert.equal((await h['backfill:start']()).running, true);                   // 또 눌러도 하나만 돈다
+  await assert.rejects(h['scan:run'](), /전체 읽는 중/);
+  await app.backfillDone();
+  const st = await h['backfill:status']();
+  assert.deepEqual([st.running, st.news.done, st.notice.done, st.error], [false, true, true, null]);
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114347', hasBody: true, limit: 100 }).length, 18);
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114350', limit: 100 }).length, 18);
+  assert.equal(site.requests.filter(r => r.method === 'GET' && /bbsId=114350/.test(r.query)).length, 3);   // 한 벌만
+  const progress = events.filter(e => e[0] === 'backfill:progress').map(e => e[1]);
+  assert.deepEqual(progress.map(p => [p.board, p.page]), [['news', 1], ['news', 2], ['notice', 1]]);
+  assert.equal(progress[2].totalPages, 231);
+  assert.equal(events[events.length - 1][0], 'backfill:done');
+  assert.equal((await h['scan:run']()).own.notice.newPosts.length, 0);         // 끝난 뒤에는 수집이 다시 된다
+});
+
+test('전체 읽기: 멈추면 그 자리에서 서고, 다시 누르면 이어서 읽는다', async () => {
+  const { h, events, app } = await fresh();
+  const scan = require('../lib/scan');
+  const real = scan.readAll;
+  scan.readAll = (cfg, key, o) => real(cfg, key, Object.assign({}, o, { onProgress: p => { o.onProgress(p); if (p.board === 'news' && p.page === 1) h['backfill:stop'](); } }));
+  try {
+    await h['backfill:start']();
+    await app.backfillDone();
+    const st = await h['backfill:status']();
+    assert.deepEqual([st.running, st.stopped, st.news.done, st.news.nextPage, st.notice.done], [false, true, false, 2, false]);
+    assert.equal(site.requests.filter(r => /bbsId=114347/.test(r.query)).length, 0);   // 공지사항은 시작도 안 함
+  } finally { scan.readAll = real; }
+  await h['backfill:start']();
+  await app.backfillDone();
+  const st = await h['backfill:status']();
+  assert.deepEqual([st.stopped, st.news.done, st.notice.done], [false, true, true]);
+  assert.ok(events.some(e => e[0] === 'backfill:done' && e[1].stopped === true));
+});
+
+test('전체 읽기: 사이트가 실패하면 멈추고 이유를 알린다', async () => {
+  const { h, app } = await fresh();
+  const scan = require('../lib/scan');
+  const real = scan.readAll;
+  scan.readAll = async (cfg, key) => (key === 'news' ? { done: false, stopped: false, error: '학교 홈페이지 응답 503', pages: 3, saved: 27, bodies: 0, errors: 0, totalPages: 86 } : real(cfg, key));
+  try {
+    await h['backfill:start']();
+    await app.backfillDone();
+    const st = await h['backfill:status']();
+    assert.equal(st.running, false);
+    assert.match(st.error, /학교소식: 학교 홈페이지 응답 503/);
+    assert.equal(st.notice.done, false);                                       // 앞 게시판이 실패하면 다음 게시판으로 넘어가지 않는다
+  } finally { scan.readAll = real; }
+});

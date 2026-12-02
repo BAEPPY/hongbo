@@ -151,6 +151,30 @@
     if (r) { toast(r.error ? `읽는 중 문제가 있었습니다: ${r.error}` : `과거 글 ${r.newPosts.length}건을 더 읽었습니다.`, !!r.error); loadArchive(); }
   }
 
+  /* ── 우리 학교 글 전체 읽기 ───────────────────────────── */
+  function renderFill(st) {
+    if (!st) return;
+    state.fill = st;
+    const cfg = state.config || {};
+    const name = k => (cfg.boards && cfg.boards[k] && cfg.boards[k].name) || (k === 'news' ? '학교소식' : '공지사항');
+    const done = !!(st.news && st.news.done && st.notice && st.notice.done);
+    const partial = ['news', 'notice'].find(k => st[k] && !st[k].done && st[k].nextPage > 1);
+    $('#arc-all').disabled = !!st.running;
+    $('#arc-all-stop').hidden = !st.running;
+    $('#arc-all').textContent = done ? '처음부터 다시 훑기' : (partial || (st.news && st.news.done)) && !st.running ? '이어서 읽기' : '우리 학교 글 전체 읽기';
+    let text = '';
+    if (st.running) text = st.board ? `${name(st.board)} ${st.page || 0}/${st.totalPages || '?'}쪽 · ${st.saved || 0}건 읽음` : '시작하는 중…';
+    else if (st.error) text = `멈췄습니다: ${st.error} — 다시 누르면 이어서 읽습니다.`;
+    else if (done) text = '전체 읽기 끝남' + (st.notice.finishedAt ? ` (${whenText(st.notice.finishedAt)})` : '');
+    else if (st.stopped) text = '멈췄습니다. 다시 누르면 이어서 읽습니다.';
+    else if (partial) text = `${name(partial)} ${st[partial].nextPage - 1}/${st[partial].totalPages || '?'}쪽까지 읽었습니다. 누르면 이어서 읽습니다.`;
+    $('#arc-all-status').textContent = text;
+  }
+  async function fillStart() {
+    const done = state.fill && state.fill.news && state.fill.news.done && state.fill.notice && state.fill.notice.done;
+    renderFill(await call('backfill:start', { restart: !!done }));
+  }
+
   /* ── 학교 ─────────────────────────────────────────────── */
   let searchTimer = null;
   async function searchSchools() {
@@ -294,6 +318,8 @@
     $('#arc-school').addEventListener('change', () => { fillBoardSelect(); loadArchive(); });
     $('#arc-board').addEventListener('change', loadArchive);
     $('#arc-more').addEventListener('click', readMore);
+    $('#arc-all').addEventListener('click', fillStart);
+    $('#arc-all-stop').addEventListener('click', async () => { $('#arc-all-stop').disabled = true; await call('backfill:stop'); $('#arc-all-stop').disabled = false; });
     $('#sch-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchSchools, 200); });
     $('#sch-level').addEventListener('change', searchSchools);
     $('#sch-refresh').addEventListener('click', async e => { e.target.disabled = true; const r = await call('schools:refresh'); e.target.disabled = false; if (r) { toast(`학교 목록을 새로 받았습니다 (${r.count}곳).`); searchSchools(); } });
@@ -319,6 +345,8 @@
 
     window.hongbo.on('scan:state', s => { state.scanning = !!(s && s.running); renderToday(); });
     window.hongbo.on('scan:done', r => { state.last = r; renderToday(); if (state.view === 'archive') loadArchive(); });
+    window.hongbo.on('backfill:progress', st => renderFill(st));
+    window.hongbo.on('backfill:done', st => { renderFill(st); if (state.view === 'archive') loadArchive(); });
 
     const info = await call('app:info');
     $('#app-version').textContent = info ? '판 ' + info.version : '';
@@ -326,6 +354,7 @@
     fillArchiveSelects();
     state.last = await call('scan:last');
     renderToday();
+    renderFill(await call('backfill:status'));
   }
 
   init();

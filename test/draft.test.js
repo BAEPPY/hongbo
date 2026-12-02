@@ -116,6 +116,43 @@ test('참고 예시: 우리 학교의 최근 홍보글을 먼저, 모자라면 �
   assert.equal(draft.recentExamplesBlock(Object.assign({}, base, { draft: { recentExamples: 0, ownExamples: 8 } }), school), '');
 });
 
+test('참고 예시: 비슷한 글을 먼저, 많이 — 같은 행사의 지난 글 → 같은 주제의 글 → 최근 글', () => {
+  const archive = require('../lib/archive');
+  const body = '한라초등학교(교장 오상남)는 교육을 실시했다.\n\n□ 학생들은 즐겁게 참여했다.\n\n□ 앞으로도 이어 갈 계획이다.';
+  const both = (n, title, date) => {
+    archive.save({ sysId: 'halla-e', bbsId: '114347', nttSn: '5' + n, school: '한라초등학교', board: '공지사항', title, date, body });
+    archive.save({ sysId: 'halla-e', bbsId: '114350', nttSn: '6' + n, school: '한라초등학교', board: '학교소식', title, date });
+  };
+  both(1, '한라초 5학년, 독도 사랑 골든벨 개최', '2025-10-24');                 // 1년 전의 같은 행사
+  both(2, '한라초 6학년, 독도사랑 골든벨 대회 운영', '2024-10-25');             // 띄어쓰기·낱말이 조금 다른 같은 행사
+  both(3, '한라초 6학년, 금연 캠페인 실시', '2025-05-30');                      // 흡연예방과 같은 주제(건강)
+  archive.save({ sysId: 'gosan-e', bbsId: '115449', nttSn: '41', school: '고산초등학교', board: '공지사항', title: '고산초, 독도 사랑 골든벨 운영', date: '2025-10-20', body: '□ 가\n\n□ 나\n\n□ 다' });
+  const base = config.load();
+  const school = draft.schoolProfile(base);
+  const cfg = Object.assign({}, base, { draft: { recentExamples: 4, ownExamples: 3 } });
+  const titles = block => (block.match(/^제목: .*$/gm) || []).map(t => t.slice(4));
+
+  // 활동을 모르면 최근 글 순서 (앞 시험에서 넣은 2026-11 글들)
+  assert.deepEqual(titles(draft.recentExamplesBlock(cfg, school)), ['한라초 3학년, 감귤 따기 체험 실시', '한라초 4학년, 생존수영교육 실시', '한라초 5학년, 진로 캠프 운영', '고산초, 바다 생태 탐방']);
+  // 같은 행사의 지난 글이 우리 글 자리를 먼저 채우고, 다른 학교 글도 같은 행사가 먼저다
+  assert.deepEqual(titles(draft.recentExamplesBlock(cfg, school, { activity: '독도 사랑 골든벨', target: '5학년' })),
+    ['한라초 5학년, 독도 사랑 골든벨 개최', '한라초 6학년, 독도사랑 골든벨 대회 운영', '한라초 3학년, 감귤 따기 체험 실시', '고산초, 독도 사랑 골든벨 운영']);
+  // 같은 행사가 없으면 같은 주제의 글이 먼저다
+  assert.deepEqual(titles(draft.recentExamplesBlock(cfg, school, { activity: '흡연예방교육', target: '6학년' })).slice(0, 2),
+    ['한라초 6학년, 금연 캠페인 실시', '한라초 3학년, 감귤 따기 체험 실시']);
+  // 학년만 같은 글은 비슷한 글이 아니다
+  assert.deepEqual(titles(draft.recentExamplesBlock(cfg, school, { activity: '코딩 교실', target: '5학년' })).slice(0, 3),
+    ['한라초 3학년, 감귤 따기 체험 실시', '한라초 4학년, 생존수영교육 실시', '한라초 5학년, 진로 캠프 운영']);
+  // 비슷한 글이 우리 글 자리보다 많으면 그 자리를 모두 비슷한 글로 채운다
+  both(4, '한라초 4학년, 독도 사랑 골든벨 실시', '2023-10-27');
+  both(5, '한라초, 독도사랑 골든벨 열어', '2022-10-28');
+  assert.deepEqual(titles(draft.recentExamplesBlock(cfg, school, { activity: '독도 사랑 골든벨' })).slice(0, 3),
+    ['한라초 5학년, 독도 사랑 골든벨 개최', '한라초 6학년, 독도사랑 골든벨 대회 운영', '한라초 4학년, 독도 사랑 골든벨 실시']);
+  // buildPrompt 가 활동을 넘겨준다
+  const built = draft.buildPrompt({ activity: '독도 사랑 골든벨', target: '5학년', detail: 'x' }, cfg, draft.promptFiles());
+  assert.ok(built.system.includes('제목: 한라초 5학년, 독도 사랑 골든벨 개최'));
+});
+
 test('메모가 부족하면 무엇을 적을지 알려 주고, 키가 없으면 안내한다', async () => {
   const bare = path.join(photoRoot, '사진만'); await makePhotos(bare, 1);
   const cfg = config.load();

@@ -202,3 +202,59 @@ test('요약문', async () => {
   const quiet = scan.formatDigest(await scan.runScan(cfg, { only: 'own', fetchers: { fetchList } }), cfg);
   assert.ok(quiet.includes('한라초: 지난 수집 뒤 새 글 없음'), quiet);
 });
+
+/* ── 우리 학교 글 전체 읽기 ─────────────────────────────────────────── */
+
+test('전체 읽기: 끝까지 읽고 공지사항은 본문까지 보관한다. 학교소식은 제목만', async () => {
+  const cfg = await fresh();
+  const seen = [];
+  const news = await scan.readAll(cfg, 'news', { onProgress: p => seen.push(p) });
+  assert.deepEqual([news.done, news.stopped, news.pages, news.saved, news.bodies, news.error], [true, false, 2, 18, 0, null]);
+  assert.equal(count('POST', /114350/), 0);
+  assert.deepEqual(seen.map(p => [p.board, p.page, p.totalPages, p.saved]), [['news', 1, 86, 9], ['news', 2, 86, 18]]);   // 전체 773건 ÷ 쪽당 9건
+  const notice = await scan.readAll(cfg, 'notice');
+  assert.deepEqual([notice.done, notice.pages, notice.saved, notice.bodies, notice.totalPages], [true, 1, 18, 18, 231]);     // 전체 2,309건 ÷ 쪽당 10건
+  assert.ok(archive.get('halla-e/114347/40782343').body.startsWith('한라초등학교(교장 오상남)는'));
+  assert.equal(site.requests.filter(q => /nttFile|\/upload\/|\/lo\/lo|FileDown/i.test(q.path)).length, 0);
+  // 다 읽은 뒤 또 누르면 사이트에 가지 않는다
+  const before = site.requests.length;
+  const again = await scan.readAll(cfg, 'notice');
+  assert.deepEqual([again.done, again.already, again.saved], [true, true, 0]);
+  assert.equal(site.requests.length, before);
+  assert.equal(scan.readAllState(cfg, 'notice').done, true);
+});
+
+test('전체 읽기: 멈췄다가 누르면 멈춘 쪽부터 이어서 읽는다', async () => {
+  const cfg = await fresh();
+  let pages = 0;
+  const first = await scan.readAll(cfg, 'news', { onProgress: () => { pages++; }, shouldStop: () => pages >= 1 });
+  assert.deepEqual([first.done, first.stopped, first.pages, first.saved], [false, true, 1, 9]);
+  assert.deepEqual([scan.readAllState(cfg, 'news').done, scan.readAllState(cfg, 'news').nextPage], [false, 2]);
+  const before = site.requests.length;
+  const second = await scan.readAll(cfg, 'news');
+  assert.deepEqual([second.done, second.pages, second.saved], [true, 1, 9]);
+  assert.deepEqual(site.requests.slice(before).map(q => q.query), ['?mi=104437&bbsId=114350&currPage=2', '?mi=104437&bbsId=114350&currPage=3']);
+});
+
+test('전체 읽기: 수집 때 제목만 보관한 글의 본문을 채우고, 첨부만 있는 글은 다시 읽지 않는다', async () => {
+  const cfg = await fresh({}, { collect: { delayMs: 0, maxBodies: 4 } });
+  await scan.runScan(cfg, { only: 'own' });
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114347', hasBody: true, limit: 100 }).length, 4);
+  const fetchView = async (board, nttSn, o) => { const v = await ss.fetchView(board, nttSn, o); return nttSn === '40672184' ? Object.assign(v, { body: '', paragraphs: [] }) : v; };
+  const r = await scan.readAll(cfg, 'notice', { fetchers: { fetchView } });
+  assert.deepEqual([r.done, r.saved, r.bodies], [true, 14, 13]);                    // 본문이 없던 14건을 읽었고, 그중 1건은 첨부만 있는 글
+  assert.equal(count('POST', /114347/), 18);
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114347', hasBody: true, limit: 100 }).length, 17);
+  const again = await scan.readAll(cfg, 'notice', { restart: true, fetchers: { fetchView } });
+  assert.deepEqual([again.done, again.saved, again.bodies], [true, 0, 0]);
+  assert.equal(count('POST', /114347/), 18);                                        // 첨부만 있는 글도 "읽어 본 글"이라 다시 요청하지 않는다
+});
+
+test('전체 읽기: 읽다가 사이트가 실패하면 거기서 멈추고, 다음에 그 쪽부터 다시 읽는다', async () => {
+  const cfg = await fresh({ fail: { path: /bbsId=114350&currPage=2/, status: 503 } });
+  const r = await scan.readAll(cfg, 'news');
+  assert.deepEqual([r.done, r.pages, r.saved], [false, 1, 9]);
+  assert.match(r.error, /학교 홈페이지 응답 503/);
+  assert.equal(scan.readAllState(cfg, 'news').nextPage, 2);
+  await assert.rejects(scan.readAll(cfg, 'x'), /모르는 게시판/);
+});

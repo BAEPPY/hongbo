@@ -41,6 +41,9 @@ const ANSWERS = {
     suggested: [{ name: '공지사항', mi: '103525', bbsId: '115449', group: '교육소식' }, { name: '학교행사', mi: '103536', bbsId: '115452', group: '' }] },
   'school:readOnce': { sysId: 'gosan-e', name: '고산초등학교', boards: [{ name: '공지사항', newPosts: [{}, {}], bodies: 2, error: null }] },
   'follow:add': [], 'follow:remove': [], 'school:setOwn': Object.assign({ missing: ['news'] }, CONFIG), 'schools:refresh': { count: 215 },
+  'backfill:status': { running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } },
+  'backfill:start': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
+  'backfill:stop': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
   'check:start': { ok: true }, 'check:poll': { loginState: 'in', certDialogSeen: false }, 'check:capture': { ok: true, loginState: 'in', writeFormFound: true }, 'check:save': 'C:\\보고서.txt', 'check:stop': { ok: true }
 };
 
@@ -128,6 +131,41 @@ test('보관함: 목록과 본문', { skip }, async () => {
   await page.click('#arc-more');
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'scan:more'));
   assert.deepEqual(await calls('scan:more'), [{ board: 'news' }]);
+});
+
+test('보관함: 우리 학교 글 전체 읽기 — 시작, 진행 표시, 멈춤, 끝', { skip }, async () => {
+  await open();
+  await page.click('[data-view=archive]');
+  assert.equal(await page.isVisible('#arc-all-stop'), false);
+  assert.equal((await page.textContent('#arc-all')).trim(), '우리 학교 글 전체 읽기');
+  await page.click('#arc-all');
+  await page.waitForSelector('#arc-all-stop:visible');
+  assert.deepEqual(await calls('backfill:start'), [{ restart: false }]);
+  assert.equal(await page.isDisabled('#arc-all'), true);
+  await page.evaluate(() => window.__on['backfill:progress']({ running: true, board: 'notice', page: 12, totalPages: 231, saved: 120, bodies: 110, errors: 0, error: null, news: { done: true }, notice: { done: false, nextPage: 13 } }));
+  const text = await page.textContent('#arc-all-status');
+  assert.ok(text.includes('공지사항 12/231쪽') && text.includes('120건'), text);
+  await page.click('#arc-all-stop');
+  assert.equal((await calls('backfill:stop')).length, 1);
+  await page.evaluate(() => window.__on['backfill:done']({ running: false, stopped: true, error: null, board: 'notice', page: 12, totalPages: 231, saved: 120, news: { done: true }, notice: { done: false, nextPage: 13 } }));
+  assert.ok((await page.textContent('#arc-all-status')).includes('다시 누르면 이어서 읽습니다'));
+  assert.equal(await page.isDisabled('#arc-all'), false);
+  assert.equal(await page.isVisible('#arc-all-stop'), false);
+  await page.evaluate(() => window.__on['backfill:done']({ running: false, stopped: false, error: '공지사항: 학교 홈페이지 응답 503', news: { done: true }, notice: { done: false, nextPage: 40 } }));
+  assert.ok((await page.textContent('#arc-all-status')).includes('학교 홈페이지 응답 503'));
+  await page.evaluate(() => window.__on['backfill:done']({ running: false, stopped: false, error: null, saved: 2309, news: { done: true }, notice: { done: true, finishedAt: '2026-12-02T03:00:00.000Z' } }));
+  assert.ok((await page.textContent('#arc-all-status')).includes('전체 읽기 끝남'));
+  assert.equal((await page.textContent('#arc-all')).trim(), '처음부터 다시 훑기');
+  await page.click('#arc-all');
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'backfill:start').length === 2);
+  assert.deepEqual((await calls('backfill:start'))[1], { restart: true });
+});
+
+test('보관함: 읽다 만 전체 읽기가 있으면 켰을 때 알려 준다', { skip }, async () => {
+  await open({ 'backfill:status': { running: false, stopped: false, error: null, news: { done: true, nextPage: 1 }, notice: { done: false, nextPage: 40, totalPages: 231 } } });
+  await page.click('[data-view=archive]');
+  assert.ok((await page.textContent('#arc-all-status')).includes('공지사항 39/231쪽까지 읽었습니다'));
+  assert.equal((await page.textContent('#arc-all')).trim(), '이어서 읽기');
 });
 
 test('받은 글자를 HTML 로 해석하지 않는다', { skip }, async () => {

@@ -78,7 +78,32 @@ function createHandlers(deps = {}) {
       return last;
     } finally { emit('scan:state', { running: false }); }
   }
-  const scheduler = deps.scheduler || createScheduler({ everyHours: config.load().collect.everyHours, run: () => inLine(runScan) });
+  // 우리 학교 글 전체 읽기(한 시간쯤 걸리는 일)는 뒤에서 돌고, 그동안 주기 수집은 쉰다
+  const fill = { running: false, stop: false, stopped: false, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, error: null, job: null };
+  const fillStatus = () => {
+    const cfg = config.load();
+    return { running: fill.running, stopped: fill.stopped, board: fill.board, page: fill.page, totalPages: fill.totalPages, saved: fill.saved, bodies: fill.bodies, errors: fill.errors, error: fill.error,
+      news: scan.readAllState(cfg, 'news'), notice: scan.readAllState(cfg, 'notice') };
+  };
+  async function runFill(restart) {
+    const names = { news: '학교소식', notice: '공지사항' };
+    try {
+      for (const key of ['news', 'notice']) {                 // 학교소식 제목을 먼저(금방 끝남), 그다음 공지사항 본문
+        if (fill.stop) { fill.stopped = true; break; }
+        const cfg = config.load();
+        fill.board = key; fill.page = 0;
+        const r = await scan.readAll(cfg, key, { restart, shouldStop: () => fill.stop,
+          onProgress: p => { fill.page = p.page; fill.totalPages = p.totalPages; emit('backfill:progress', Object.assign(fillStatus(), { saved: fill.saved + p.saved, bodies: fill.bodies + p.bodies })); } });
+        fill.saved += r.saved || 0; fill.bodies += r.bodies || 0; fill.errors += r.errors || 0;
+        if (r.totalPages) fill.totalPages = r.totalPages;
+        if (r.stopped) { fill.stopped = true; break; }
+        if (r.error) { fill.error = `${names[key]}: ${r.error}`; break; }
+      }
+    } catch (e) { fill.error = (e && e.message) || String(e); }
+    fill.running = false;
+    emit('backfill:done', fillStatus());
+  }
+  const scheduler = deps.scheduler || createScheduler({ everyHours: config.load().collect.everyHours, run: () => (fill.running ? Promise.resolve(last) : inLine(runScan)) });
 
   function collectSummary() {
     const cfg = config.load();
@@ -160,7 +185,20 @@ function createHandlers(deps = {}) {
     },
     'school:readOnce': async (p) => { const school = checkSchool(p); return inLine(() => scan.readSchoolOnce(config.load(), school)); },
 
-    'scan:run': async () => scheduler.runNow(),
+    'scan:run': async () => {
+      if (fill.running) throw new Error('우리 학교 글을 전체 읽는 중입니다. 끝나거나 멈춘 뒤에 수집할 수 있습니다.');
+      return scheduler.runNow();
+    },
+
+    'backfill:start': async ({ restart } = {}) => {
+      if (!fill.running) {
+        Object.assign(fill, { running: true, stop: false, stopped: false, board: null, page: 0, saved: 0, bodies: 0, errors: 0, error: null });
+        fill.job = inLine(() => runFill(!!restart));
+      }
+      return fillStatus();
+    },
+    'backfill:stop': async () => { if (fill.running) fill.stop = true; return fillStatus(); },
+    'backfill:status': async () => fillStatus(),
     'scan:last': async () => last,
     'scan:more': async ({ board } = {}) => { const cfg = config.load(); config.ownBoard(cfg, board); return inLine(() => scan.readMore(cfg, board)); },
 
@@ -185,7 +223,9 @@ function createHandlers(deps = {}) {
 
   return {
     handlers, scheduler,
-    async dispose() { scheduler.stop(); await handlers['check:stop'](); }
+    /** 전체 읽기가 끝날 때까지 기다린다 (시험과 종료 처리용) */
+    async backfillDone() { if (fill.job) await fill.job; },
+    async dispose() { scheduler.stop(); fill.stop = true; await handlers['check:stop'](); }
   };
 }
 
