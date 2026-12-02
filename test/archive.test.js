@@ -87,3 +87,67 @@ test('목록 파일은 임시 파일에 쓴 뒤 바꿔치기한다 (쓰다 꺼�
   assert.deepEqual(archive.list({}), []);
   assert.equal(archive.has('halla-e/114347/7'), false);
 });
+
+/* ── 저장이 흔들릴 때 (Windows 에서 백신이 파일을 잠깐 잡고 있는 경우 등) ── */
+
+test('목록 파일 바꿔치기가 잠깐 막히면 다시 해 본다', () => {
+  const real = fs.renameSync; let n = 0;
+  fs.renameSync = (a, b) => { if (/school-index\.json$/.test(b) && ++n <= 2) { const e = new Error('EPERM: operation not permitted'); e.code = 'EPERM'; throw e; } return real(a, b); };
+  try { archive.save(N('8', '나', '2026-12-01')); } finally { fs.renameSync = real; }
+  assert.equal(n, 3);
+  assert.equal(archive.has('halla-e/114347/8'), true);
+});
+
+test('깨진 목록 파일은 지우지 않고 옆에 옮겨 둔다', () => {
+  const dir = archive.root();
+  const backups = () => fs.readdirSync(dir).filter(f => /^school-index\.json\.broken-\d+$/.test(f));
+  const before = backups().length;
+  fs.writeFileSync(path.join(dir, 'school-index.json'), '{"posts":');
+  assert.deepEqual(archive.list({}), []);
+  assert.equal(backups().length, before + 1);
+  assert.equal(fs.readFileSync(path.join(dir, backups().sort().pop()), 'utf8'), '{"posts":');
+  archive.save(N('9', '다', '2026-12-01'));
+  assert.equal(archive.list({}).length, 1);
+});
+
+test('목록 파일을 잠깐 못 읽는 것은 "비어 있음"이 아니다 (덮어써서 잃지 않는다)', () => {
+  const real = fs.readFileSync;
+  const index = path.join(archive.root(), 'school-index.json');
+  const before = real(index, 'utf8');
+  fs.readFileSync = (f, ...rest) => { if (f === index) { const e = new Error('EBUSY: resource busy or locked'); e.code = 'EBUSY'; throw e; } return real(f, ...rest); };
+  try {
+    assert.throws(() => archive.list({}), /보관함 목록을 읽지 못했습니다/);
+    assert.throws(() => archive.save(N('10', '라', '2026-12-01')), /보관함 목록을 읽지 못했습니다/);
+  } finally { fs.readFileSync = real; }
+  assert.equal(real(index, 'utf8'), before);
+});
+
+test('묶어서 저장: 여러 글을 넣는 동안 목록 파일은 한 번만 쓴다', async () => {
+  const real = fs.renameSync; let writes = 0;
+  fs.renameSync = (a, b) => { if (/school-index\.json$/.test(b)) writes++; return real(a, b); };
+  try {
+    await archive.batch(async () => {
+      for (let i = 0; i < 5; i++) { archive.save(N('2' + i, '묶음 ' + i, '2026-12-01')); await null; }
+      assert.equal(archive.has('halla-e/114347/24'), true);                    // 묶음 안에서도 방금 넣은 글이 보인다
+      assert.equal(writes, 0);
+    });
+    assert.equal(writes, 1);
+    await assert.rejects(archive.batch(async () => { archive.save(N('30', '실패 전', '2026-12-01')); throw new Error('중간에 실패'); }), /중간에 실패/);
+    assert.equal(writes, 2);                                                   // 실패해도 그때까지 넣은 것은 목록에 남긴다
+  } finally { fs.renameSync = real; }
+  assert.equal(archive.has('halla-e/114347/30'), true);
+  assert.equal(archive.list({ limit: 100 }).length, 7);
+});
+
+test('"로그인 필요"로 적어 둔 게시판은 7일 뒤에 다시 확인한다', () => {
+  const realNow = Date.now;
+  archive.setBoardAccess('x-e/1', 'denied');
+  archive.setBoardAccess('x-e/2', 'ok');
+  try {
+    Date.now = () => realNow() + 6 * 86400000;
+    assert.equal(archive.boardAccess('x-e/1'), 'denied');
+    Date.now = () => realNow() + 8 * 86400000;
+    assert.equal(archive.boardAccess('x-e/1'), undefined);
+    assert.equal(archive.boardAccess('x-e/2'), 'ok');
+  } finally { Date.now = realNow; }
+});

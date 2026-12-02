@@ -82,3 +82,38 @@ test('금지 경로는 한 번도 요청하지 않는다', async () => {
     assert.equal(site.requests.length, 4);
   });
 });
+
+const DENIED = "<!DOCTYPE html><html><head><script>alert('게시글 열람권한이 없습니다.');history.back();</script></head></html>";
+
+test('열람권한 없음이 한 번 나오면 목록을 다시 받아(쿠키를 새로 얻어) 한 번 더 해 본다', async () => {
+  await withSite({ onView: ({ n }) => (n === 1 ? { html: DENIED } : null) }, async site => {
+    const session = http.createSession({ delayMs: 0 });
+    const v = await ss.fetchView(NOTICE, '40782343', { session });
+    assert.equal(v.denied, false);
+    assert.equal(v.paragraphs.length, 4);
+    assert.deepEqual(site.requests.map(r => r.method), ['GET', 'POST', 'GET', 'POST']);
+  });
+  await withSite({}, async site => {                                             // 정말 막힌 게시판은 두 번 물어보고 끝낸다
+    const v = await ss.fetchView(NEWS, '40782345', { session: http.createSession({ delayMs: 0 }) });
+    assert.equal(v.denied, true);
+    assert.deepEqual(site.requests.map(r => r.method), ['GET', 'POST', 'GET', 'POST']);
+  });
+});
+
+test('글을 열면 로그인 화면으로 넘기는 게시판은 "로그인 필요"로 보고, 로그인 화면에는 가지 않는다', async () => {
+  await withSite({ onView: () => ({ redirect: '/common/lo/login/loginPage.do?retUrl=x' }) }, async site => {
+    const v = await ss.fetchView(NOTICE, '40782343', { session: http.createSession({ delayMs: 0 }) });
+    assert.equal(v.denied, true);
+    assert.match(v.reason, /로그인/);
+    assert.equal(site.requests.filter(r => /lo\/lo/.test(r.path)).length, 0);
+  });
+});
+
+test('지워진 글은 없는 글로 돌려주고, 알 수 없는 화면은 오류로 던진다', async () => {
+  await withSite({ onView: ({ nttSn }) => (nttSn === '1' ? { html: "<script>alert('삭제된 게시글입니다.');</script>" } : { html: '<html><body>점검 중</body></html>' }) }, async () => {
+    const session = http.createSession({ delayMs: 0 });
+    const gone = await ss.fetchView(NOTICE, '1', { session });
+    assert.deepEqual([gone.denied, gone.missing, gone.reason], [false, true, '삭제된 게시글입니다.']);
+    await assert.rejects(ss.fetchView(NOTICE, '2', { session }), /글 보기 화면을 읽지 못했습니다/);
+  });
+});

@@ -103,13 +103,13 @@ test('본문이 열람권한 없음이면 기억하고 다시 시도하지 않�
   assert.equal(r.boards[0].newPosts.length, 9);            // 다른 학교는 1쪽만
   assert.equal(r.boards[0].bodies, 0);
   assert.equal(r.boards[0].bodyAccess, 'denied');
-  assert.equal(count('POST', /114350/), 1);                // 한 번 거절당하면 그 게시판의 나머지 본문은 그만둔다
+  assert.equal(count('POST', /114350/), 4);                // 글 두 개가 연달아 막히면(글마다 쿠키를 새로 얻어 한 번 더) 그 게시판의 나머지 본문은 그만둔다
   assert.equal(archive.boardAccess('halla-e/114350'), 'denied');
 
   const idx = archive.readIndex(); delete idx.posts['halla-e/114350/40782345']; archive.writeIndex(idx);   // 새 글이 생긴 것처럼
   const r2 = await scan.readSchoolOnce(cfg, target);
   assert.equal(r2.boards[0].newPosts.length, 1);
-  assert.equal(count('POST', /114350/), 1);                // 다시 시도하지 않음
+  assert.equal(count('POST', /114350/), 4);                // 다시 시도하지 않음
 });
 
 test('한 게시판이 503 이어도 나머지는 수집하고 오류를 적는다', async () => {
@@ -257,4 +257,75 @@ test('전체 읽기: 읽다가 사이트가 실패하면 거기서 멈추고, �
   assert.match(r.error, /학교 홈페이지 응답 503/);
   assert.equal(scan.readAllState(cfg, 'news').nextPage, 2);
   await assert.rejects(scan.readAll(cfg, 'x'), /모르는 게시판/);
+});
+
+/* ── 본문 읽기가 흔들릴 때 ─────────────────────────────────────────── */
+
+const DENIED_PAGE = "<!DOCTYPE html><html><head><script>alert('게시글 열람권한이 없습니다.');history.back();</script></head></html>";
+const GONE_PAGE = "<!DOCTYPE html><html><head><script>alert('삭제된 게시글입니다.');history.back();</script></head></html>";
+
+test('본문을 못 읽은 글은 다음 수집 때 다시 읽는다 (실패한 글, 한도에 걸린 글)', async () => {
+  const cfg = await fresh({}, { collect: { delayMs: 0, maxBodies: 6 } });
+  let fail = true;
+  const fetchView = async (board, nttSn, o) => { if (fail && nttSn === '40782343') throw new Error('시간 초과'); return ss.fetchView(board, nttSn, o); };
+  const first = await scan.runScan(cfg, { only: 'own', fetchers: { fetchView } });
+  assert.equal(first.own.notice.bodies, 5);                                    // 6건을 시도해 1건 실패
+  fail = false;
+  const second = await scan.runScan(cfg, { only: 'own', fetchers: { fetchView } });
+  assert.equal(second.own.notice.newPosts.length, 0);
+  assert.equal(second.own.notice.bodies, 6);                                   // 새 글이 없으면 한도를 예전에 못 읽은 글에 쓴다 (최근 글부터)
+  assert.ok(archive.get('halla-e/114347/40782343').body);
+  const third = await scan.runScan(cfg, { only: 'own' });
+  assert.equal(third.own.notice.bodies, 6);
+  const fourth = await scan.runScan(cfg, { only: 'own' });
+  assert.equal(fourth.own.notice.bodies, 1);                                   // 18건 = 5 + 6 + 6 + 1
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114347', hasBody: true, limit: 100 }).length, 18);
+  const before = site.requests.length;
+  await scan.runScan(cfg, { only: 'own' });
+  assert.equal(site.requests.length - before, 2);                              // 다 읽은 뒤에는 목록만
+});
+
+test('지워진 글은 제목만 보관하고 다시 읽지 않는다. 게시판을 막힌 것으로 치지도 않는다', async () => {
+  const cfg = await fresh({ onView: ({ nttSn }) => (nttSn === '40784686' ? { html: GONE_PAGE } : null) });
+  const r = await scan.runScan(cfg, { only: 'own' });
+  assert.equal(r.own.notice.bodies, 17);
+  assert.equal(r.own.notice.error, null);
+  assert.equal(r.own.notice.bodyAccess, 'ok');
+  const gone = archive.get('halla-e/114347/40784686');
+  assert.equal(gone.body, undefined); assert.ok(gone.viewedAt);
+  const before = site.requests.length;
+  await scan.runScan(cfg, { only: 'own' });
+  assert.equal(site.requests.length - before, 2);
+});
+
+test('읽히던 게시판에서 글 하나가 막혔다고 게시판 전체를 "로그인 필요"로 바꾸지 않는다', async () => {
+  const cfg = await fresh({ onView: ({ nttSn }) => (nttSn === '40782343' ? { html: DENIED_PAGE } : null) });
+  const r = await scan.runScan(cfg, { only: 'own' });
+  assert.equal(r.own.notice.bodies, 17);
+  assert.equal(r.own.notice.bodyAccess, 'ok');
+  assert.equal(archive.boardAccess('halla-e/114347'), 'ok');
+  assert.match(r.own.notice.error, /본문 읽기 실패\(1건\)/);
+});
+
+test('읽히던 게시판이 통째로 막히면(연달아 세 번) 그때 "로그인 필요"로 바꾼다', async () => {
+  let block = false;
+  const cfg = await fresh({ onView: () => (block ? { html: DENIED_PAGE } : null) }, { collect: { delayMs: 0, maxBodies: 5 } });
+  await scan.runScan(cfg, { only: 'own' });
+  assert.equal(archive.boardAccess('halla-e/114347'), 'ok');
+  block = true;
+  const r = await scan.runScan(cfg, { only: 'own' });
+  assert.equal(r.own.notice.bodyAccess, 'denied');
+  assert.equal(archive.boardAccess('halla-e/114347'), 'denied');
+  const before = count('POST', /114347/);
+  await scan.runScan(cfg, { only: 'own' });
+  assert.equal(count('POST', /114347/), before);
+});
+
+test('전체 읽기: 지워진 글과 한 번 막힌 글이 있어도 끝까지 읽는다', async () => {
+  const cfg = await fresh({ onView: ({ nttSn }) => (nttSn === '40784686' ? { html: GONE_PAGE } : nttSn === '40782343' ? { html: DENIED_PAGE } : null) });
+  const r = await scan.readAll(cfg, 'notice');
+  assert.deepEqual([r.done, r.saved, r.bodies, r.errors], [true, 18, 16, 1]);
+  assert.equal(archive.boardAccess('halla-e/114347'), 'ok');
+  assert.ok(archive.get('halla-e/114347/40784686').viewedAt);
+  assert.equal(archive.get('halla-e/114347/40782343').viewedAt, undefined);     // 막혔던 글은 다음에 다시 읽어 본다
 });

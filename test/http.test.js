@@ -92,3 +92,45 @@ test('200 이 아니면 오류 (503 은 한 번만 다시 해 본다)', async ()
     assert.equal(n, 3);                                 // 404 는 다시 하지 않는다
   } finally { delete process.env.HONGBO_SITE_BASE; await srv.close(); }
 });
+
+test('다른 주소로 넘기는 응답(redirect)도 넘어갈 주소를 확인한다', async () => {
+  const hits = [];
+  const other = await echoServer((req, res) => { hits.push('other ' + req.url); res.writeHead(200); res.end('다른 사이트'); });
+  const srv = await echoServer((req, res) => {
+    hits.push(req.method + ' ' + req.url);
+    const to = { '/halla-e/a.do': '/halla-e/b.do', '/halla-e/login.do': '/common/lo/login/loginPage.do?retUrl=x', '/halla-e/out.do': other.base + '/x', '/halla-e/loop.do': '/halla-e/loop.do', '/halla-e/post.do': '/halla-e/b.do' }[req.url];
+    if (to) { res.writeHead(302, { location: to, 'set-cookie': 'R=1; Path=/' }); return res.end(); }
+    res.writeHead(200); res.end(req.method + ' ' + req.url + ' ' + (req.headers.cookie || ''));
+  });
+  process.env.HONGBO_SITE_BASE = srv.base;
+  try {
+    const s = http.createSession({ delayMs: 0 });
+    assert.equal(await s.get(srv.base + '/halla-e/a.do'), 'GET /halla-e/b.do R=1');             // 허용된 곳으로는 따라가고, 쿠키도 이어진다
+    assert.equal(await s.post(srv.base + '/halla-e/post.do', { a: '1' }), 'GET /halla-e/b.do R=1'); // POST 뒤에 넘기면 GET 으로
+    const blocked = await s.get(srv.base + '/halla-e/login.do').catch(e => e);
+    assert.match(blocked.message, /허용되지 않은 주소로 넘기려 해서 읽지 않았습니다/);
+    assert.equal(blocked.code, 'REDIRECT_BLOCKED');
+    assert.match(blocked.location, /\/common\/lo\/login\/loginPage\.do/);
+    await assert.rejects(s.get(srv.base + '/halla-e/out.do'), /허용되지 않은 주소로 넘기려 해서/);
+    await assert.rejects(s.get(srv.base + '/halla-e/loop.do'), /너무 여러 번 넘깁니다/);
+    assert.ok(!hits.some(h => /lo\/login|^other/.test(h)), hits.join(' | '));                     // 로그인 화면과 다른 사이트에는 요청이 가지 않았다
+  } finally { delete process.env.HONGBO_SITE_BASE; await srv.close(); await other.close(); }
+});
+
+test('금지 경로는 모양을 바꿔도 막는다', () => {
+  delete process.env.HONGBO_SITE_BASE;
+  for (const bad of ['https://school.jje.go.kr/%75pload/editor/a.jpg', 'https://school.jje.go.kr//upload/a.jpg', 'https://school.jje.go.kr/Upload/a.jpg', 'https://school.jje.go.kr/common//nttFile/a',
+    'https://school.jje.go.kr/common/LO/lo/x', 'https://school.jje.go.kr/halla-e/../upload/a.jpg', 'https://school.jje.go.kr/excel/x', 'https://school.jje.go.kr/halla-e/x;jsessionid=1/../../upload/a',
+    'https://user:pw@school.jje.go.kr/halla-e/main.do', 'https://school.jje.go.kr:8443/halla-e/main.do'])
+    assert.throws(() => http.assertAllowed(bad), /허용되지 않은 주소/, bad);
+  http.assertAllowed('https://school.jje.go.kr/halla-e/main.do');
+  http.assertAllowed('https://school.jje.go.kr/exciting-e/main.do'.replace('exciting', 'ex'));    // 학교ID 가 ex 로 시작해도(/ex-e) 금지 경로(/exc)가 아니다
+});
+
+test('시험용 주소는 이 컴퓨터 안(127.0.0.1)일 때만 통한다', () => {
+  process.env.HONGBO_SITE_BASE = 'https://evil.example';
+  try {
+    assert.equal(http.siteBase(), 'https://school.jje.go.kr');
+    assert.throws(() => http.assertAllowed('https://evil.example/halla-e/main.do'), /허용되지 않은 주소/);
+  } finally { delete process.env.HONGBO_SITE_BASE; }
+});

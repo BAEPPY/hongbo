@@ -103,7 +103,7 @@ test('명령줄: 설정 → 초안 → 승인 → 계획 → 게시 기록', asy
     const sc = await run(['scan', '--own', '--json'], { HONGBO_SITE_BASE: site.base });
     assert.equal(sc.json.ok, true);
     assert.equal(sc.json.own.news.newPosts.length, 18);
-    assert.equal(sc.json.own.notice.bodies, 18);
+    assert.equal(sc.json.own.notice.bodies, 19);                       // 새 글 18건 + 위에서 제목만 넣어 둔 글 1건(못 읽은 본문은 다음 수집 때 채운다)
     assert.ok(sc.json.digest.startsWith('[학교 홈페이지 수집'));
     const before = site.requests.length;
     const again = await run(['scan', '--own', '--max-pages', '1', '--no-bodies'], { HONGBO_SITE_BASE: site.base });

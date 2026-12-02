@@ -49,6 +49,10 @@ function startFakeSite(opts = {}) {
         return send(200, html, { 'set-cookie': 'JSESSIONID=t; Path=/; HttpOnly' });
       }
       if (req.method === 'POST' && /^\/[\w-]+\/na\/ntt\/selectNttInfo\.do$/.test(u.pathname)) {
+        state.views = (state.views || 0) + 1;
+        const custom = opts.onView ? opts.onView({ bbsId: u.searchParams.get('bbsId'), nttSn: u.searchParams.get('nttSn'), n: state.views, cookie }) : null;
+        if (custom && custom.redirect) return send(302, '', { location: custom.redirect });
+        if (custom && custom.html != null) return send(200, custom.html);
         if (!/JSESSIONID=t/.test(cookie) || u.searchParams.get('bbsId') === '114350') return send(200, fx('view-denied.html'));
         return send(200, fx('notice-view.html'));
       }

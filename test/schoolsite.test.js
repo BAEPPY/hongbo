@@ -58,8 +58,15 @@ test('열람권한 페이지', () => {
   assert.deepEqual(ss.parseView(fx('view-denied.html')), { denied: true, reason: '게시글 열람권한이 없습니다.' });
 });
 
-test('글 보기 구조가 아니고 안내도 없으면 읽지 못한 것으로 본다', () => {
-  assert.deepEqual(ss.parseView('<html><body><p>점검 중</p></body></html>'), { denied: true, reason: '글 보기 화면을 읽지 못했습니다.' });
+test('열람권한이 아닌 안내(지워진 글 등)는 "없는 글"이지 게시판이 막힌 것이 아니다', () => {
+  assert.deepEqual(ss.parseView("<html><head><script>alert('삭제된 게시글입니다.');history.back();</script></head></html>"), { denied: false, missing: true, reason: '삭제된 게시글입니다.' });
+  assert.deepEqual(ss.parseView("<script>alert('게시물이 존재하지않습니다.');</script>"), { denied: false, missing: true, reason: '게시물이 존재하지않습니다.' });
+  assert.deepEqual(ss.parseView("<script>alert('로그인 후 이용하실 수 있습니다.');</script>"), { denied: true, reason: '로그인 후 이용하실 수 있습니다.' });
+});
+
+test('글 보기 구조가 아니고 안내도 없으면 읽지 못한 것으로 본다 (막힌 것으로 보지 않는다)', () => {
+  assert.deepEqual(ss.parseView('<html><body><p>점검 중</p></body></html>'), { denied: false, unreadable: true, reason: '글 보기 화면을 읽지 못했습니다.' });
+  assert.deepEqual(ss.parseView(''), { denied: false, unreadable: true, reason: '글 보기 화면을 읽지 못했습니다.' });
 });
 
 test('게시판 메뉴: 묶음 이름 다음에 나오는 것이 게시판 이름이다', () => {
