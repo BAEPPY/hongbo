@@ -1,0 +1,192 @@
+'use strict';
+/**
+ * 화면이 부르는 일들. Electron 없이도 돌 수 있게 순수 Node 로 두고, 창·파일 고르기 같은 것은 deps 로 받습니다.
+ *   createHandlers(deps) → { handlers, scheduler, dispose }
+ *   handlers[name](payload) → Promise<결과>
+ * 화면에서 온 값은 믿지 않습니다: 바꿀 수 있는 설정 경로를 정해 두고, 값의 모양을 확인합니다.
+ */
+const fs = require('fs');
+const config = require('../lib/config');
+const archive = require('../lib/archive');
+const directory = require('../lib/directory');
+const ss = require('../lib/schoolsite');
+const scan = require('../lib/scan');
+const browser = require('../lib/browser');
+const { createSession } = require('../lib/http');
+const { createScheduler } = require('./scheduler');
+
+const text = (max = 200) => v => { if (typeof v !== 'string' || v.length > max) throw new Error('쓸 수 없는 값입니다.'); return v.trim(); };
+const oneOf = list => v => { if (!list.includes(v)) throw new Error('쓸 수 없는 값입니다: ' + v); return v; };
+const number = (min, max) => v => { const n = Number(v); if (v === '' || v == null || !Number.isFinite(n) || n < min || n > max) throw new Error('쓸 수 없는 값입니다: ' + v); return n; };
+const bool = v => { if (typeof v !== 'boolean') throw new Error('쓸 수 없는 값입니다: ' + v); return v; };
+const digits = v => { if (!/^\d{1,12}$/.test(String(v))) throw new Error('쓸 수 없는 값입니다: ' + v); return String(v); };
+
+/** 화면에서 바꿀 수 있는 설정과 그 값의 모양. 여기에 없는 경로는 바꿀 수 없습니다. (암호를 넣는 항목은 없습니다.) */
+const SETTABLE = [
+  [/^school\.(name|short|phone|principal)$/, text(60)],
+  [/^boards\.(news|notice)\.name$/, text(40)],
+  [/^boards\.(news|notice)\.(mi|bbsId)$/, digits],
+  [/^boards\.(news|notice)\.photos$/, oneOf(['attach', 'body', 'both'])],
+  [/^collect\.everyHours$/, number(1, 48)],
+  [/^login\.method$/, oneOf(['cert', 'member'])],
+  [/^login\.(portalId|certUser|expectName)$/, text(60)],
+  [/^login\.extend$/, bool],
+  [/^login\.waitMinutes$/, number(1, 30)],
+  [/^login\.extendMinutes$/, number(5, 60)],
+  [/^login\.extendMaxHours$/, number(1, 12)],
+  [/^login\.idleMinutes$/, number(1, 60)],
+  [/^photoRoot$/, text(500)],
+  [/^provider$/, oneOf(['anthropic', 'openai', 'gemini'])],
+  [/^providers\.(anthropic|openai|gemini)\.model$/, text(80)],
+  [/^draft\.(recentExamples|ownExamples)$/, number(0, 30)]
+];
+
+function shortNameOf(name) {
+  return String(name || '').replace(/초등학교$/, '초').replace(/중학교$/, '중').replace(/고등학교$/, '고');
+}
+function checkBoards(boards) {
+  if (!Array.isArray(boards) || !boards.length) throw new Error('읽을 게시판을 하나 이상 골라 주세요.');
+  if (boards.length > 3) throw new Error('게시판은 3개까지 고를 수 있습니다.');
+  return boards.map(b => {
+    if (!b || typeof b.name !== 'string' || !b.name.trim() || !/^\d{1,12}$/.test(String(b.mi)) || !/^\d{1,12}$/.test(String(b.bbsId))) throw new Error('게시판을 다시 골라 주세요.');
+    return { name: b.name.trim().slice(0, 40), mi: String(b.mi), bbsId: String(b.bbsId) };
+  });
+}
+function checkSchool(p) {
+  if (!p || !/^[A-Za-z0-9_-]{1,40}$/.test(String(p.sysId)) || typeof p.name !== 'string' || !p.name.trim()) throw new Error('학교를 다시 골라 주세요.');
+  return { sysId: String(p.sysId), name: p.name.trim().slice(0, 60), boards: checkBoards(p.boards) };
+}
+const pad = n => String(n).padStart(2, '0');
+
+function createHandlers(deps = {}) {
+  const emit = deps.emit || (() => {});
+  const makeCheck = deps.createCheck || (cfg => require('../lib/check').createCheck(cfg));
+  let check = null;
+  let last = null;
+  // 사이트에 보내는 일은 한 줄로 세워 하나씩 한다 (수집과 "한 번 읽기"가 겹치지 않게)
+  let queue = Promise.resolve();
+  const inLine = fn => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
+  const session = () => createSession({ delayMs: config.load().collect.delayMs });
+
+  async function runScan() {
+    emit('scan:state', { running: true });
+    try {
+      const cfg = config.load();
+      const r = await scan.runScan(cfg, {});
+      last = Object.assign({ digest: scan.formatDigest(r, cfg) }, r);
+      emit('scan:done', last);
+      return last;
+    } finally { emit('scan:state', { running: false }); }
+  }
+  const scheduler = deps.scheduler || createScheduler({ everyHours: config.load().collect.everyHours, run: () => inLine(runScan) });
+
+  function collectSummary() {
+    const cfg = config.load();
+    const own = last && last.own;
+    const key2 = k => cfg.school.sysId + '/' + cfg.boards[k].bbsId;
+    return {
+      newsList: own ? (own.news.error || 'ok') : '확인 안 함',
+      noticeList: own ? (own.notice.error || 'ok') : '확인 안 함',
+      noticeBody: archive.boardAccess(key2('notice')) || '확인 안 함',
+      newsBody: archive.boardAccess(key2('news')) || '확인 안 함'
+    };
+  }
+  const ensureCheck = () => { if (!check) check = makeCheck(config.load()); return check; };
+
+  const handlers = {
+    'app:info': async () => ({ version: deps.appVersion || require('../package.json').version, home: config.home(), hasBrowserProfile: fs.existsSync(browser.profileDir()) }),
+
+    'config:get': async () => config.summary(),
+    'config:set': async ({ path, value } = {}) => {
+      const rule = SETTABLE.find(([re]) => re.test(String(path || '')));
+      if (!rule) throw new Error('바꿀 수 없는 설정입니다: ' + path);
+      config.setPath(path, rule[1](value));
+      return config.summary();
+    },
+    'config:setKey': async ({ provider, key } = {}) => {
+      deps.keys.save(provider, key);
+      deps.keys.loadIntoEnv();
+      return { ok: true };
+    },
+    'config:pickPhotoRoot': async () => {
+      const dir = deps.pickFolder ? await deps.pickFolder() : null;
+      if (dir) config.save({ photoRoot: dir });
+      return config.summary();
+    },
+
+    'schools:search': async ({ q, level } = {}) => directory.search(String(q || '').slice(0, 40), { level: level || undefined, limit: 50 }),
+    'schools:refresh': async () => inLine(async () => {
+      const schools = await directory.fetchAll({ session: session() });
+      if (!schools.length) throw new Error('학교 목록을 읽지 못했습니다.');
+      directory.saveUser(schools);
+      return { count: schools.length };
+    }),
+    'schools:boards': async ({ sysId } = {}) => inLine(async () => {
+      try {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(String(sysId))) throw new Error('학교를 다시 골라 주세요.');
+        const boards = await ss.fetchBoards(sysId, { session: session() });
+        return { boards, suggested: ss.suggestBoards(boards) };
+      } catch (e) { return { boards: [], suggested: [], error: e.message }; }
+    }),
+    'school:setOwn': async ({ sysId } = {}) => inLine(async () => {
+      const school = directory.find(String(sysId || ''));
+      if (!school) throw new Error('학교 목록에 없는 학교입니다: ' + sysId);
+      const cfg = config.load();
+      const same = cfg.school.sysId === school.sysId;
+      const patch = { school: { name: school.name, short: shortNameOf(school.name), phone: school.phone || '', sysId: school.sysId, principal: same ? cfg.school.principal : '' }, boards: {} };
+      const missing = [];
+      let boards = [];
+      try { boards = await ss.fetchBoards(school.sysId, { session: session() }); } catch (e) { /* 메뉴를 못 읽으면 둘 다 못 찾은 것으로 */ }
+      for (const [key, name] of [['news', '학교소식'], ['notice', '공지사항']]) {
+        const hit = boards.find(b => b.name === name);
+        if (hit) patch.boards[key] = { name: hit.name, mi: hit.mi, bbsId: hit.bbsId };
+        else missing.push(key);
+      }
+      config.save(patch);
+      return Object.assign({ missing }, config.summary());
+    }),
+
+    'follow:add': async (p) => {
+      const school = checkSchool(p);
+      const cfg = config.load();
+      const rest = cfg.follow.filter(f => f.sysId !== school.sysId);
+      if (rest.length >= cfg.collect.followMax) throw new Error(`계속 읽는 학교는 ${cfg.collect.followMax}곳까지입니다`);
+      config.save({ follow: rest.concat([school]) });
+      return config.load().follow;
+    },
+    'follow:remove': async ({ sysId } = {}) => {
+      config.save({ follow: config.load().follow.filter(f => f.sysId !== sysId) });
+      return config.load().follow;
+    },
+    'school:readOnce': async (p) => { const school = checkSchool(p); return inLine(() => scan.readSchoolOnce(config.load(), school)); },
+
+    'scan:run': async () => scheduler.runNow(),
+    'scan:last': async () => last,
+    'scan:more': async ({ board } = {}) => { const cfg = config.load(); config.ownBoard(cfg, board); return inLine(() => scan.readMore(cfg, board)); },
+
+    'archive:list': async (q = {}) => archive.list(Object.assign({}, q, { limit: Math.min(Number(q && q.limit) || 100, 500) })),
+    'archive:get': async ({ key } = {}) => archive.get(String(key || '')),
+
+    'check:start': async ({ board } = {}) => { config.ownBoard(config.load(), board); return ensureCheck().start(board); },
+    'check:poll': async () => (check ? check.poll() : { loginState: 'unknown', certDialogSeen: false }),
+    'check:capture': async ({ board } = {}) => {
+      config.ownBoard(config.load(), board);
+      const b = await ensureCheck().capture(board);
+      return { ok: true, loginState: b.loginState, writeFormFound: !!(b.writeForm && b.writeForm.found) };   // 화면 구조 전체는 화면으로 보내지 않는다
+    },
+    'check:save': async () => {
+      const d = new Date();
+      const name = `홍보도우미-진단보고서-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+      const report = ensureCheck().report(collectSummary());
+      return deps.saveFile ? deps.saveFile(name, report) : null;
+    },
+    'check:stop': async () => { if (check) { const c = check; check = null; await c.stop(); } return { ok: true }; }
+  };
+
+  return {
+    handlers, scheduler,
+    async dispose() { scheduler.stop(); await handlers['check:stop'](); }
+  };
+}
+
+module.exports = { createHandlers, SETTABLE };
