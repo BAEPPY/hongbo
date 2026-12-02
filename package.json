@@ -2,6 +2,7 @@
   "name": "hongbo",
   "version": "0.2.0",
   "description": "제주 초등학교 홍보 도우미 — 학교 홈페이지 글을 모아 보관, 사진 폴더로 홍보글 초안, 확인·승인 뒤 학교 홈페이지 두 게시판에 게시",
+  "author": "BAEPPY",
   "private": true,
   "license": "UNLICENSED",
   "main": "app/main.js",
@@ -16,7 +17,8 @@
     "sync-engine": "node scripts/sync-engine.js",
     "schools": "node scripts/build-school-list.js",
     "start": "electron .",
-    "smoke": "electron . --smoke"
+    "smoke": "electron . --smoke",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
@@ -27,6 +29,40 @@
     "sharp": "^0.35.0"
   },
   "devDependencies": {
-    "electron": "^45.6.0"
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "kr.hongbo.app",
+    "productName": "홍보 도우미",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**",
+      "lib/**",
+      "data/**",
+      "bin/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**",
+      "**/node_modules/playwright-core/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "executableName": "hongbo",
+      "artifactName": "hongbo-setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "홍보 도우미"
+    },
+    "linux": {
+      "target": "dir"
+    }
   }
 }

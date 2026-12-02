@@ -56,12 +56,19 @@ async function start() {
 
   if (SMOKE) {
     win.webContents.once('did-finish-load', async () => {
-      let ok = false;
-      try {
+      // 꾸러미 안에서 화면·통로·학교 목록·사진 처리·브라우저 조종 부품이 모두 불리는지 확인한다
+      const parts = [];
+      let ok = true;
+      const step = async (name, fn) => { try { parts.push(name + '=' + await fn()); } catch (e) { ok = false; parts.push(name + '=FAIL(' + String((e && e.message) || e).split('\n')[0] + ')'); } };
+      await step('ui', async () => {
         const v = await win.webContents.executeJavaScript("window.hongbo.call('app:info').then(i => i.version + '|' + document.querySelector('#app-version').textContent)");
-        ok = v.startsWith(app.getVersion() + '|');
-        console.log((ok ? 'SMOKE OK ' : 'SMOKE FAIL ') + v);
-      } catch (e) { console.log('SMOKE FAIL ' + ((e && e.message) || e)); }
+        if (!v.startsWith(app.getVersion() + '|')) throw new Error(v);
+        return app.getVersion();
+      });
+      await step('schools', async () => { const n = (await core.handlers['schools:search']({ q: '초등학교' })).length; if (!n) throw new Error('학교 목록이 비어 있음'); return n; });
+      await step('sharp', async () => { const m = await require('sharp')({ create: { width: 2, height: 2, channels: 3, background: '#fff' } }).jpeg().toBuffer(); return m.length > 0 ? 'ok' : 'empty'; });
+      await step('browser', async () => typeof require('playwright-core').chromium.launchPersistentContext === 'function' ? 'ok' : 'missing');
+      console.log((ok ? 'SMOKE OK ' : 'SMOKE FAIL ') + parts.join(' '));
       process.exitCode = ok ? 0 : 1;
       app.quit();
     });
