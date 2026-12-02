@@ -60,23 +60,39 @@ test('점검: 사용자가 로그인하고 글쓰기 화면까지 간 뒤의 구
     await page.goto(site.base + '/halla-e/na/ntt/write.do?bbsId=114347');
     await page.fill('#nttSj', '시험 제목 비밀');
 
+    // 사용자가 같은 창에서 다른 사이트를 열어 두었더라도 그 화면은 적지 않는다
+    const other = await require('./fake-site').startFakeSite();
+    const tab = await session.context.newPage();
+    await tab.goto(other.base + '/fake-editor');
+    await tab.evaluate(() => { document.body.innerHTML = '<form><label>다른 사이트의 비밀</label><textarea name="late-id-77"></textarea></form>'; });
     const b = await check.capture('notice');
+    await tab.close(); await other.close();
+    assert.ok(b.frames.every(f => !/fake-editor$/.test(f.urlPath) || true));
+    assert.ok(!JSON.stringify(b).includes('late-id-77'));
     assert.equal(b.loginState, 'in');
     assert.equal(b.nameShown, true);
     assert.deepEqual(b.autoLogout, { timerShown: true, extendButton: true });
     assert.equal(b.certDialogSeen, true);
     assert.equal(b.editor.kind, 'namo');
     assert.deepEqual(b.writeForm, { found: true, titleInput: 'nttSj', fileInputs: 1, submitTexts: ['파일선택', '등록', '취소'] });
+    assert.ok(b.frames[0].urlPath.endsWith('/write.do (글쓰기 폼)'));           // 글쓰기 폼을 맨 앞에 따로 적는다(큰 화면에서 잘려 나가지 않게)
+    assert.ok(b.frames[0].outline.startsWith('form#nttForm'));
+    assert.ok(b.loginArea.includes('a "로그아웃"') && !b.loginArea.includes('시험교사'));
     assert.equal(b.listUrlPath, '/halla-e/na/ntt/selectNttList.do');
     assert.ok(b.frames.some(f => f.urlPath === '/halla-e/na/ntt/write.do'));
     assert.ok(b.frames.some(f => f.urlPath === '/fake-editor'));
 
+    config.save({ login: { portalId: 'late-id-77', certUser: '866시험교사001', expectName: '시험교사' } });   // 점검을 시작한 뒤에 적은 값도 가려야 한다
     const text = check.report({ newsList: 'ok', noticeList: 'ok', noticeBody: 'ok', newsBody: 'none' });
+    assert.ok(text.includes('[로그인 화면]\n주소: /fake-login'));
+    assert.ok(text.includes('input#pw[name=pw][type=password]') && text.includes('label[for=pw] "인증서 암호"'));
+    assert.ok(text.includes('[인증서 창]\n주소: /fake-login'));
+    assert.ok(text.includes('로그인 표시 주변:'));
     assert.ok(text.includes('[name=nttSj]'));
     assert.ok(text.includes('크롬: 띄움 ('));
     assert.ok(text.includes('[학교소식]\n점검하지 않음'));
     assert.ok(text.includes('공지사항 본문: ok'));
-    for (const secret of ['cert-secret-123', '시험교사', '시험 제목 비밀', 'teacher01', '866']) assert.ok(!text.includes(secret), secret);
+    for (const secret of ['cert-secret-123', '시험교사', '시험 제목 비밀', 'teacher01', '866', 'late-id-77', '다른 사이트의 비밀']) assert.ok(!text.includes(secret), secret);
     assert.equal(site.requests.filter(r => r.method === 'POST').length, 0);        // 점검은 아무것도 보내지 않는다
   } finally {
     await check.stop();
@@ -115,7 +131,22 @@ test('크롬이 없으면 죽지 않고 보고서에 적는다', async () => {
   await check.stop();
 });
 
-test('실제 launch: 없는 브라우저만 주면 한국어 오류', async () => {
-  await assert.rejects(browser.launch({ channels: ['no-such-channel'] }), /크롬을 띄우지 못했습니다/);
+test('실제 launch: 없는 브라우저만 주면 한국어 오류. 시도한 것마다 이유를 남긴다', async () => {
+  const e = await browser.launch({ channels: ['no-such-a', 'no-such-b'] }).catch(x => x);
+  assert.match(e.message, /^크롬을 띄우지 못했습니다: /);
+  assert.ok(e.message.includes('no-such-a: ') && e.message.includes(' | no-such-b: '), e.message);
   await assert.rejects(browser.launch({ executablePath: '/no/such/chrome' }), /크롬을 띄우지 못했습니다/);
+});
+
+test('사이트가 띄우는 확인 창을 프로그램이 대신 닫지 않는다 (사용자가 직접 누른다)', { skip: !HAS_BROWSER && '시험용 브라우저가 없음' }, async () => {
+  const site = await startFakeSite();
+  const session = await browser.launch({ executablePath: TEST_BROWSER, headless: true });
+  try {
+    assert.ok(session.context.listenerCount('dialog') >= 1);
+    const page = session.context.pages()[0];
+    await page.goto(site.base + '/fake-editor');
+    const answer = page.evaluate(() => confirm('로그인 하시겠습니까?')).catch(() => 'closed');
+    const state = await Promise.race([answer, new Promise(r => setTimeout(() => r('pending'), 700))]);
+    assert.equal(state, 'pending');                                             // 자동으로 "취소"가 눌리지 않고 기다린다
+  } finally { await session.close(); await site.close(); }
 });

@@ -15,7 +15,7 @@ const FORM = `<div id="wrap"><span class="user">홍길동님</span><a href="/x/l
 test('구조만 남기고 값·글자·이름은 뺀다', () => {
   const o = diag.outlineHtml(FORM);
   for (const s of ['div#wrap', 'form#frm', 'input[name=nttSj][type=text]', 'textarea[name=nttCn]', 'iframe#ed', 'input#f[name=file_1][type=file]',
-    'th "제목"', 'label "첨부파일"', 'a.btn "글쓰기"', 'a "로그아웃"', 'button[type=submit] "등록"', 'select[name=open]', 'option "공개"',
+    'th "제목"', 'label[for=f] "첨부파일"', 'a.btn "글쓰기"', 'a "로그아웃"', 'button[type=submit] "등록"', 'select[name=open]', 'option "공개"',
     'input[name=token][type=hidden]', 'input[type=button] "임시저장"', 'img ×2', 'script'])
     assert.ok(o.includes(s), s + '\n' + o);
   for (const s of ['비밀 제목', '본문 비밀', '홍길동', '김철수', 't=abc', 'k=1', 'tok-999', 'in-script-secret', 'secret=1', '제목을 입력', 'a.jpg'])
@@ -77,4 +77,43 @@ test('보고서: 크롬을 못 띄운 경우와 인증서 창 여부', () => {
   assert.ok(seen.includes('인증서 창이 화면 안에서 보임: 아니오'));
   assert.ok(seen.includes('글쓰기 화면: 찾지 못함'));
   assert.doesNotThrow(() => diag.buildReport({}));                                 // 자료가 비어도 죽지 않는다
+});
+
+/* ── 검토에서 나온 개인정보 구멍 ─────────────────────────────────── */
+
+test('이름표처럼 생긴 자리에 든 이름·번호·글 제목은 적지 않는다', () => {
+  const o = diag.outlineHtml(`<form><button class="my">홍길동님</button><label for="c0">김영희()001</label><table><tr><th scope="row"><a href="#">우리 반 소식 글 제목</a></th><td>x</td></tr>
+    <tr><th>제목</th><td><input name="nttSj"></td></tr></table><label>공공누리</label><label>연락처 010-1234-5678</label>
+    <select name="writer">${Array.from({ length: 30 }, (_, i) => `<option>교사${'가나다라마바사아자차카타파하'[i % 14]}</option>`).join('')}</select>
+    <select name="open"><option>공개</option><option>비공개</option></select></form>`);
+  for (const s of ['홍길동', '김영희', '우리 반 소식', '010-1234', '교사가', '교사나']) assert.ok(!o.includes(s), s + '\n' + o);
+  for (const s of ['th "제목"', 'label "공공누리"', 'option "공개"', 'button.my', 'label[for=c0]', 'select[name=writer]']) assert.ok(o.includes(s), s + '\n' + o);
+});
+
+test('엄격하게: 정해 둔 낱말만 적는다 (로그인 화면과 인증서 창)', () => {
+  const html = `<div><label for="pw">인증서 암호</label><input type="password" id="pw" value="x"><table><tr><th>사용자</th><th>만료일</th></tr><tr><td>866홍길동001</td><td>2028-11-28</td></tr></table>
+    <label>홍길동</label><button>확인</button><button>취소</button><button>이상한 버튼</button><a>인증서 보기</a></div>`;
+  const o = diag.outlineHtml(html, { strict: true });
+  for (const s of ['label[for=pw] "인증서 암호"', 'th "사용자"', 'th "만료일"', 'button "확인"', 'button "취소"', 'a "인증서 보기"', 'input#pw[type=password]']) assert.ok(o.includes(s), s + '\n' + o);
+  for (const s of ['홍길동', '866', '2028', '이상한 버튼']) assert.ok(!o.includes(s), s + '\n' + o);
+});
+
+test('주소의 ;jsessionid 도 떼고, 컴퓨터 계정 이름이 든 경로도 가린다', () => {
+  const o = diag.outlineHtml('<form action="/halla-e/na/ntt/insertNtt.do;jsessionid=ABC123?x=1"><iframe src="/ed/x.html;jsessionid=ZZ9"></iframe></form>');
+  assert.ok(o.includes('form[action=/halla-e/na/ntt/insertNtt.do]') && o.includes('iframe[src=/ed/x.html]') && !/ABC123|ZZ9/.test(o), o);
+  const text = diag.buildReport({ browser: { launched: false, error: '크롬을 띄우지 못했습니다: chrome: Failed to launch C:\\Users\\teacher kim\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe | msedge: spawn /home/kimteacher/.cache/x ENOENT' } });
+  assert.ok(text.includes('C:\\Users\\[가림]\\AppData\\Local\\Google') && text.includes('/home/[가림]/.cache/x'), text);
+  assert.ok(!text.includes('teacher kim') && !text.includes('kimteacher'));
+});
+
+test('보고서: 로그인 화면, 인증서 창, 로그인 표시 주변 구조', () => {
+  const text = diag.buildReport({
+    browser: { launched: true, channel: 'chrome', version: '1' },
+    login: { page: { urlPath: '/common/lo/login/loginPage.do', outline: 'form#loginForm\n  input[name=userId][type=text]' }, certDialog: { urlPath: '/common/lo/login/loginPage.do', outline: 'div#ksign\n  label "인증서 암호"' } },
+    boards: { news: null, notice: { loginState: 'in', nameShown: true, loginArea: 'div.util\n  span\n  a "로그아웃"', writeForm: { found: false }, frames: [] } }
+  });
+  for (const s of ['[로그인 화면]\n주소: /common/lo/login/loginPage.do\nform#loginForm', '[인증서 창]\n주소: /common/lo/login/loginPage.do\ndiv#ksign', '로그인 표시 주변:\ndiv.util\n  span\n  a "로그아웃"'])
+    assert.ok(text.includes(s), s + '\n' + text);
+  const none = diag.buildReport({ browser: { launched: true } });
+  assert.ok(none.includes('[로그인 화면]\n보지 못함') && none.includes('[인증서 창]\n화면 안에서 보지 못함'));
 });
