@@ -651,3 +651,89 @@ test('점검 순서', async () => { /* .check-start[data-board=notice] → check
 - 진단 보고서 시험에서 입력한 암호 글자·이름이 보고서에 없음.
 - 러너에서 설치 파일이 만들어졌는지(만들어지지 않았으면 그렇게 말한다).
 - 실제 한라초 사이트에 대고 `hongbo scan --own --max-pages 1` 을 **한 번** 돌려 목록과 공지사항 본문이 읽히는지 확인(요청 20회 안쪽).
+
+---
+
+## 실행 기록 (2026-12-02)
+
+이 계획을 실행하면서 계획과 다르게 정한 것, 독립 검토에서 고친 것, 남겨 둔 것을 적는다. 실행 중의 작업 기록(ledger)에서 옮겼다.
+
+### 작업별 완료
+
+- Task 1: complete (commits 31a2da9..2dcd016, tests: node --test test/http.test.js → # duration_ms 154.200042)
+- Task 2: complete (commits 2dcd016..ca86d02, tests: node --test test/schoolsite.test.js test/http.test.js → # duration_ms 187.137327)
+- Task 3: complete (commits ca86d02..4ef6528, tests: node --test test/schoolsite-fetch.test.js test/schoolsite.test.js → # duration_ms 266.781394)
+- Task 4: complete (commits 4ef6528..4587e20, tests: node --test test/directory.test.js → # duration_ms 658.345071)
+- Task 5: complete (commits 4587e20..16853cd, tests: node --test test/config.test.js test/archive.test.js → # duration_ms 70.658565)
+- Task 6: complete (commits 16853cd..70d6ef1, tests: npm test → # duration_ms 3197.714544)
+- Task 7: complete (commits 6b0063f..50288ff, tests: node --test test/diag.test.js → # duration_ms 284.342869)
+- Task 8: complete (commits 50288ff..e9a204b, tests: npm test → # duration_ms 4369.957785)
+- Task 9: complete (commits e9a204b..b90b9e7, tests: node --test test/handlers.test.js → # duration_ms 597.412096)
+- Task 10: complete (commits b90b9e7..c1b79a4, tests: npm test → # duration_ms 7880.458928)
+- Task 11: complete (commits c1b79a4..f05104a, tests: npm test → # duration_ms 7936.400448)
+
+### 계획과 다르게 정한 것 (각 줄: 무엇을 — 왜 — 틀리면 생기는 일)
+
+- Task 2: parseBoards 는 { name, mi, bbsId, group } 을 돌려준다. 메뉴에 같은 게시판이 "묶음 이름 → 게시판 이름 → …더보기"로 여러 번 나와서, 더보기를 뺀 이름이 둘 이상이면 첫째를 group, 둘째를 name 으로 본다 — 계획의 "첫 번째만" 규칙으로는 한라초 공지사항이 "알림마당"으로 나옴 — 틀리면 게시판이 묶음 이름으로 보임(주소는 맞음)
+- Task 2: assertAllowed 가 경로에 FileDown 이 든 주소도 막는다(목록의 작은 사진 주소 nttImgThumbFileDownload.do) — 계획의 금지 목록에 없던 경로 — 틀려도 수집에 영향 없음
+- Task 2: 설계 문서 3절의 "고산초에는 공지사항이 없다"를 사실대로 고침(묶음 "교육소식" 아래 "공지사항"이 있음)
+- Task 4: fetchAll 은 그 학교급의 "전체 N 건"만큼 읽었으면 빈 쪽을 확인하러 가지 않는다 — 실제 사이트 요청을 학교급마다 1회 줄임 — 틀리면(전체 수가 잘못 표시되면) 목록이 모자람. 스크립트가 100건 미만이면 실패하게 해 둠
+- Task 4: normalizeHomepage 추가 — 실제 목록에 호스트 없는 주소(/wollang-kg/main.do)가 4건 있어 학교ID 를 못 뽑았음 — 틀리면 그 학교를 고를 수 없음
+- Task 6: 같은 글 판정은 similar >= 0.85 (sameTitle) — 계획의 0.6 으로는 "축구부 교육장배 우승"과 "축구부 전국대회 우승"이 같은 글로 잡힘 — 틀리면 제목을 크게 고쳐 올린 같은 글을 "공지사항에 없음"으로 알림(거짓 경보)
+- Task 6: "공지사항에 없는 학교소식"은 공지사항을 읽어 둔 기간(가장 오래된 보통 글 날짜보다 뒤)의 글만 본다 — 처음 수집 때 공지사항 3쪽이 닿지 않는 오래된 학교소식이 모두 "없음"으로 나오는 것을 막음 — 틀리면 경계 날짜의 글 하나를 놓침
+- Task 6: 본문 한도는 고정 글보다 보통 글(최근 글)에 먼저 쓴다 — 고정 글 8건이 한도 20건을 먼저 먹지 않게 — 틀려도 고정 글 본문만 늦어짐
+- Task 6: readMore 의 시작 쪽 = floor(보관한 보통 글 수 / 쪽당 글 수) + 1, 쪽당 글 수는 1쪽을 읽을 때 목록 파일(perPage)에 적어 둠 — 계획의 ceil+1 은 한 쪽을 건너뜀
+- Task 6: 참고 예시 머리말을 "교육청 학교소식" → "학교 홈페이지"로 바꾸고, 우리 글 묶음과 다른 학교 묶음에 각각 머리말을 둠
+- Task 6: 끝 점검의 "www.jje.go.kr 0건"에서 lib/config.js 의 board 기본값과 lib/post.js·review.js 는 제외 — Global Constraints 가 3단계까지 그대로 두라고 함
+- Task 6: 502/503/504 는 평소의 두 배를 쉬고 한 번만 다시 요청한다 — 실제 사이트가 잠깐 503 을 줌 — 틀려도 요청이 1회 늘 뿐
+- Task 6: 본문 한도는 요청 수로 세고, 본문 수(bodies)는 글자가 있는 것만 센다. 첨부만 있는 글도 첨부 이름은 보관 — 실제 고정 공지 8건이 첨부만 있었음
+- Task 7: 구조 요약은 정해 둔 요소만이 아니라 모든 요소를 적는다(tr·td 포함) — 표로 짠 글쓰기 폼에서 이름표(th)와 입력란의 짝을 알 수 있게 — 보고서가 길어짐(600줄에서 자름)
+- Task 7: 제목 요소(h1~h4)의 글자는 적지 않는다 — 글 보기 화면에서는 h3 가 글 제목이라 "글 내용 없음"에 어긋남 — 게시판 이름을 보고서에서 못 봄(주소 경로로 알 수 있음)
+- Task 8: Session 에 context 를 내보인다(시험이 사용자를 흉내 낼 때와 3단계 게시에서 씀). check 객체에는 누르기·입력 함수가 없다는 것을 시험으로 고정
+- Task 8: certDialogSeen 은 점검 중 로그아웃 상태를 한 번이라도 봤을 때만 예/아니오, 아니면 null(모름) — 이미 로그인된 채 점검하면 인증서 창을 볼 기회가 없었으므로
+- Task 8: writeForm.submitTexts 에 "파일선택" 같은 폼 안의 버튼 글자도 넣는다(등록·취소만이 아니라) — 3단계에서 첨부 버튼을 찾는 데 필요
+- Task 9: createHandlers 는 { handlers, scheduler, dispose } 를 돌려준다(계획은 handlers 만) — 수집 주기가 handlers 안의 수집 함수를 돌려야 해서 한곳에서 만듦
+- Task 9: 'schools:refresh' 추가(설계 7.5 의 [학교 목록 새로 고침]이 계획 표에 빠져 있었음)
+- Task 9: school.sysId 는 config:set 으로 못 바꾸고 school:setOwn 으로만 바꾼다 — 학교ID 와 게시판 번호가 따로 놀지 않게
+- Task 9: 사이트에 보내는 일(수집, 한 번 읽기, 게시판 보기, 목록 새로 고침)은 한 줄로 세워 하나씩 — Review Focus 5
+- Task 10: API 키 암호화는 safeStorage 의 비동기 함수(isAsyncEncryptionAvailable·encryptStringAsync·decryptStringAsync)를 쓴다 — Electron 45 에서 동기 함수가 "곧 없어짐"으로 표시됨. keys.save/loadIntoEnv 가 Promise 를 돌려줌 — 틀리면 없음(동기 함수로 암호화한 것도 비동기로 풀린다고 문서에 있음)
+- Task 10: 보관함 목록은 "날짜 | 제목(+작은 글씨로 학교·게시판·본문 여부)" 두 칸 — 계획의 네 칸은 창 너비에서 글자가 세로로 쪼개짐(캡처로 확인)
+- Task 11: 연기 시험이 화면 통로뿐 아니라 학교 목록·sharp·playwright-core 가 꾸러미 안에서 불리는지도 확인 — 설치 파일에서 사진 처리·브라우저 조종이 빠지는 것을 러너에서 잡으려고
+- Task 11: playwright-core 도 asar 밖으로 푼다(asarUnpack) — 압축 꾸러미 안에서 외부 브라우저를 띄울 때 생길 문제를 피함 — 설치 크기가 조금 늚
+- Task 11: win.executableName 을 hongbo 로(실행 파일 이름에 한글·빈칸을 넣지 않음). 바로가기 이름은 "홍보 도우미"
+- 추가: 전체 읽기는 설치 파일·저장소에 글을 미리 넣지 않고 사용자 PC 에서 돈다 — 저장소가 공개이고 공지사항에 합격자 명단 같은 글이 있음 — 처음 한 번 한 시간쯤 기다려야 함
+- 추가: 전체 읽기는 우리 학교 두 게시판만(학교소식 제목 → 공지사항 본문), 요청 간격은 평소와 같게, 멈춤·이어 읽기, 도는 동안 수집은 쉼 — 설계의 "과거 글을 한꺼번에 긁지 않는다"를 사용자가 자기 학교에 한해 바꿈
+- 추가: "비슷한 글"의 순서 = ① 활동명과 제목이 닮음(similar >= 0.5) ② 주제가 겹침 ③ 최근. 비슷한 글이 자리보다 많으면 그 자리를 모두 채움 — 사용자의 "많이"를 이렇게 풀이 — 틀리면 예시가 한 행사에 치우칠 수 있음(설정 draft.ownExamples 로 조절)
+- Final: f066512(전체 읽기·비슷한 글 우선)는 검토 범위 밖이었음 — 검토가 지적한 #2·#8 을 고칠 때 readAll 에도 같이 적용하고, 따로 다시 검토를 맡기지는 않음 — 그 커밋에만 있는 결함은 독립 검토를 거치지 않은 채 남을 수 있음(사용자에게 알림)
+- Final: 프로그램과 명령줄 hongbo scan 을 동시에 돌릴 때의 목록 파일 충돌은 지금 고치지 않음 — 혼자 쓰는 프로그램이고 4단계에서 명령줄·프로그램 사이 잠금을 만듦 — 동시에 돌리면 보관함 목록 일부가 빠질 수 있음(글 파일은 남고 다음 수집에서 다시 채워짐)
+- Final: similar() 가 한 제목이 다른 제목을 포함하면 1 을 주는 것은 그대로 둠 — 예전부터의 동작이고 같은 글 판정에 유리 — 드물게 "A"와 "A 기념 행사"를 같은 글로 볼 수 있음
+
+### 독립 검토(범위 31a2da9..f05104a)에서 고친 것
+
+- #1 넘기는 응답(redirect)을 확인 없이 따라감 — test '다른 주소로 넘기는 응답(redirect)도 넘어갈 주소를 확인한다' RED→GREEN. 같이: 금지 경로를 모양 바꿔 통과(%75pload, //upload, /Upload), 시험용 주소는 127.0.0.1 만 — '금지 경로는 모양을 바꿔도 막는다', '시험용 주소는 이 컴퓨터 안일 때만' RED→GREEN
+- #2 글 하나의 이상한 응답으로 게시판을 영영 "로그인 필요"로 적음 — parseView 가 권한 안내/지워진 글/알 수 없는 화면을 구분, fetchView 가 쿠키를 새로 얻어 한 번 더, 처음 보는 게시판은 두 글 연달아·읽히던 게시판은 세 번 연달아일 때만, 7일 뒤 다시 확인 — scan·schoolsite·archive 시험 9건 RED→GREEN
+- #3 못 읽은 본문을 다시 읽지 않음 — '본문을 못 읽은 글은 다음 수집 때 다시 읽는다' RED→GREEN
+- #8 목록 파일 저장이 Windows 에서 약함 — 바꿔치기 다시 시도, ENOENT 만 빈 목록, 깨진 목록은 옆에 옮김, 못 읽으면 던짐(덮어쓰지 않음), 묶어서 저장 — archive 시험 5건 RED→GREEN
+- #4 진단 보고서에 설계 8.4 의 항목이 빠짐 — 로그인 화면·인증서 창 구조, 로그인 표시 주변 구조, 글쓰기 폼을 맨 앞에 따로, 브라우저마다 실패 이유 — diag·check 시험 RED→GREEN
+- #5 보고서 개인정보 구멍 — 학교 홈페이지 화면만 적음, 이름표 자리의 이름·번호·글 제목 거름, 로그인 화면·인증서 창은 정해 둔 낱말만, 계정 경로 가림, 가릴 값은 보고서를 만들 때 읽음, ;jsessionid 뗌 — RED→GREEN
+- #6 사이트 확인 창을 Playwright 가 자동으로 닫음 — '사이트가 띄우는 확인 창을 프로그램이 대신 닫지 않는다' RED→GREEN
+- #7 연기 시험이 실패해도 종료 코드가 0 — test '부품 하나가 실패하면 실패로 끝난다' RED→GREEN. 러너에서 꾸린 프로그램(dist/win-unpacked)도 --smoke 로 확인, .gitattributes(eol=lf) 추가
+- #9 고쳐 저장한 API 키가 다시 켤 때까지 무시됨 — '키를 고쳐 저장하면 다시 켜지 않아도 새 키가 쓰이고…' RED→GREEN
+- #10 우리 학교를 바꿀 때 학교ID 와 게시판 번호가 따로 놂 — 두 게시판이 정해졌을 때만 한꺼번에 바꾸고, 이름이 다르면 화면에서 고르게 함. 교장 이름 입력란 추가 — handlers·ui 시험 RED→GREEN
+
+### 남겨 둔 작은 문제
+
+- 표 목록의 날짜를 "등록일" 칸이 아니라 처음 나오는 날짜 모양 칸에서 읽음(제목 앞에 날짜가 든 글에서 틀릴 수 있음)
+- 표 목록에 행은 있는데 글 링크를 못 찾으면 오류 없이 0건으로 봄
+- 사진 폴더 아래에 읽을 수 없는 폴더가 있으면 수집이 마지막 단계에서 실패
+- 인터넷이 끊겼을 때의 오류 문구가 영어("fetch failed"). 수집이 Windows 의 프록시 설정·인증서 저장소를 쓰지 않음(학교망에서 수집이 안 되면 Electron 의 네트워크 기능으로 바꿔야 함)
+- 수집 주기를 바꾸면 프로그램을 다시 켜야 적용됨. 켠 직후의 수집 상태가 화면에 늦게 보일 수 있음
+- 학교 목록 새로 고침에 최소 건수 확인이 없음. 보관함에 기간으로 거르기가 없음(설계 6절). 종료할 때 시간 제한이 없음. 진단 보고서 파일에 BOM 이 없음(메모장에서 한글이 깨지면 넣어야 함)
+- 한라초가 아닌 학교의 0.1.0 설정을 읽으면 학교ID 가 halla-e 로 채워짐
+
+### 확인한 것
+
+- `npm test` 136/136 (리눅스, 브라우저·Electron 시험 포함)
+- GitHub Actions Windows 러너 run 46838939050 (c2e7401): npm ci, 시험, 프로그램 점검, 설치 파일, 꾸린 프로그램 점검 모두 성공. 설치 파일 약 135MB
+- 실제 한라초 사이트로 수집 1회(공지사항 18건 목록·본문). 학교 목록 215곳 수집
+- 확인하지 못한 것: 학교 PC 에서의 설치, 실제 인증서 로그인, 실제 사이트에서의 전체 읽기(2,309건)
