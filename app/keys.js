@@ -10,35 +10,44 @@ const config = require('../lib/config');
 const providers = require('../lib/engine/providers');
 
 function createKeys(safeStorage) {
-  const canEncrypt = () => { try { return !!(safeStorage && safeStorage.isEncryptionAvailable()); } catch (e) { return false; } };
+  const canEncrypt = async () => { try { return !!(safeStorage && await safeStorage.isAsyncEncryptionAvailable()); } catch (e) { return false; } };
   const readRaw = () => { try { const r = JSON.parse(fs.readFileSync(config.file(), 'utf8')); return r && typeof r === 'object' && !Array.isArray(r) ? r : {}; } catch (e) { return {}; } };
+  const writeRaw = raw => { fs.mkdirSync(config.home(), { recursive: true }); fs.writeFileSync(config.file(), JSON.stringify(raw, null, 2) + '\n', 'utf8'); };
 
   return {
-    save(providerId, key) {
+    async save(providerId, key) {
       if (!providers.isKnown(providerId)) throw new Error('모르는 AI 회사입니다: ' + providerId);
       const value = String(key || '').trim();
       if (!value) throw new Error('키가 비어 있습니다.');
+      const enc = (await canEncrypt()) ? (await safeStorage.encryptStringAsync(value)).toString('base64') : null;
       const raw = readRaw();
       raw.providers = raw.providers || {};
       const entry = Object.assign({}, raw.providers[providerId]);
-      if (canEncrypt()) { entry.apiKeyEnc = safeStorage.encryptString(value).toString('base64'); delete entry.apiKey; }
+      if (enc) { entry.apiKeyEnc = enc; delete entry.apiKey; }
       else { entry.apiKey = value; delete entry.apiKeyEnc; }
       raw.providers[providerId] = entry;
-      fs.mkdirSync(config.home(), { recursive: true });
-      fs.writeFileSync(config.file(), JSON.stringify(raw, null, 2) + '\n', 'utf8');
+      writeRaw(raw);
     },
     has(providerId) {
       const e = (readRaw().providers || {})[providerId] || {};
       return !!(e.apiKeyEnc || e.apiKey);
     },
     /** 저장된 키를 풀어 환경 변수에 싣는다. 이미 환경 변수에 값이 있으면 건드리지 않는다. */
-    loadIntoEnv() {
-      if (!canEncrypt()) return;
+    async loadIntoEnv() {
+      if (!(await canEncrypt())) return;
       const all = readRaw().providers || {};
       for (const p of providers.PROVIDERS) {
         const enc = all[p.id] && all[p.id].apiKeyEnc;
         if (!enc || p.envKeys.some(e => !!process.env[e])) continue;
-        try { process.env[p.envKeys[0]] = safeStorage.decryptString(Buffer.from(enc, 'base64')); } catch (e) { /* 다른 PC 에서 가져온 설정 등: 풀 수 없으면 키가 없는 것으로 */ }
+        try {
+          const r = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'));
+          process.env[p.envKeys[0]] = r.result;
+          if (r.shouldReEncrypt) {                              // 저장소의 열쇠가 바뀌었으면 새 열쇠로 다시 암호화해 둔다
+            const raw = readRaw();
+            raw.providers[p.id].apiKeyEnc = (await safeStorage.encryptStringAsync(r.result)).toString('base64');
+            writeRaw(raw);
+          }
+        } catch (e) { /* 다른 PC 에서 가져온 설정 등: 풀 수 없으면 키가 없는 것으로 */ }
       }
     }
   };

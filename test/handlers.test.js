@@ -12,7 +12,7 @@ const { createScheduler } = require('../app/scheduler');
 const { createHandlers } = require('../app/handlers');
 const { startFakeSite } = require('./fake-site');
 
-const fakeSafe = { isEncryptionAvailable: () => true, encryptString: s => Buffer.from('E:' + s), decryptString: b => b.toString().slice(2) };
+const fakeSafe = { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async s => Buffer.from('E:' + s), decryptStringAsync: async b => ({ result: b.toString().slice(2), shouldReEncrypt: false }) };
 let site;
 
 /** 시험마다 빈 홈, 새 가짜 사이트, 새 handlers */
@@ -37,7 +37,7 @@ test('키: 암호화해서 저장하고 환경 변수로 싣는다', async () =>
   await fresh();
   const keys = createKeys(fakeSafe);
   config.save({ providers: { anthropic: { apiKey: 'old-plain', model: 'claude-haiku-4-5' } } });
-  keys.save('anthropic', '  sk-ant-test  ');
+  await keys.save('anthropic', '  sk-ant-test  ');
   const raw = JSON.parse(fs.readFileSync(config.file(), 'utf8'));
   assert.equal(raw.providers.anthropic.apiKey, undefined);                 // 평문은 지운다
   assert.equal(raw.providers.anthropic.model, 'claude-haiku-4-5');
@@ -46,20 +46,41 @@ test('키: 암호화해서 저장하고 환경 변수로 싣는다', async () =>
   assert.equal(keys.has('anthropic'), true); assert.equal(keys.has('openai'), false);
   const prev = process.env.ANTHROPIC_API_KEY;
   try {
-    delete process.env.ANTHROPIC_API_KEY; keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'sk-ant-test');
-    process.env.ANTHROPIC_API_KEY = 'from-env'; keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'from-env');
+    delete process.env.ANTHROPIC_API_KEY; await keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'sk-ant-test');
+    process.env.ANTHROPIC_API_KEY = 'from-env'; await keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'from-env');
   } finally { if (prev == null) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = prev; }
-  assert.throws(() => keys.save('nope', 'x'), /모르는 AI 회사/);
-  assert.throws(() => keys.save('anthropic', '   '), /키가 비어/);
+  await assert.rejects(keys.save('nope', 'x'), /모르는 AI 회사/);
+  await assert.rejects(keys.save('anthropic', '   '), /키가 비어/);
 });
 
 test('키: 암호화를 쓸 수 없으면 지금처럼 저장하고, 못 푸는 키는 건너뛴다', async () => {
   await fresh();
-  createKeys({ isEncryptionAvailable: () => false }).save('openai', 'sk-plain');
+  await createKeys({ isAsyncEncryptionAvailable: async () => false }).save('openai', 'sk-plain');
   assert.equal(JSON.parse(fs.readFileSync(config.file(), 'utf8')).providers.openai.apiKey, 'sk-plain');
+  await createKeys(undefined).save('gemini', 'AIza-plain');                // Electron 밖(명령줄)에서도 죽지 않는다
+  assert.equal(JSON.parse(fs.readFileSync(config.file(), 'utf8')).providers.gemini.apiKey, 'AIza-plain');
   config.save({ providers: { gemini: { apiKeyEnc: 'not-base64-of-anything' } } });
-  const broken = createKeys({ isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: () => { throw new Error('다른 PC 의 키'); } });
-  assert.doesNotThrow(() => broken.loadIntoEnv());
+  const broken = createKeys({ isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async s => Buffer.from(s), decryptStringAsync: async () => { throw new Error('다른 PC 의 키'); } });
+  await assert.doesNotReject(broken.loadIntoEnv());
+});
+
+test('키: 저장소가 다시 암호화하라고 하면 새로 암호화해 둔다', async () => {
+  await fresh();
+  let gen = 1;
+  const rotating = { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async s => Buffer.from(`E${gen}:` + s),
+    decryptStringAsync: async b => { const t = b.toString(); return { result: t.slice(3), shouldReEncrypt: t.startsWith('E1:') && gen === 2 }; } };
+  const keys = createKeys(rotating);
+  await keys.save('openai', 'sk-rotate');
+  const before = JSON.parse(fs.readFileSync(config.file(), 'utf8')).providers.openai.apiKeyEnc;
+  gen = 2;
+  const prev = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
+  try {
+    await keys.loadIntoEnv();
+    assert.equal(process.env.OPENAI_API_KEY, 'sk-rotate');
+    const after = JSON.parse(fs.readFileSync(config.file(), 'utf8')).providers.openai.apiKeyEnc;
+    assert.notEqual(after, before);
+    assert.equal(Buffer.from(after, 'base64').toString(), 'E2:sk-rotate');
+  } finally { if (prev == null) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prev; }
 });
 
 test('주기: 겹쳐 돌지 않는다', async () => {

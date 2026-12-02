@@ -1,0 +1,65 @@
+/* 홍보 도우미 화면. 색과 글꼴은 예전 확인 창(lib/review.js)을 이어받습니다. */
+:root { --bg: #f4f6f5; --ink: #1d2b2e; --sub: #476b6f; --muted: #6b8285; --line: #d9e2e1; --accent: #2f7d6f; --warn-bg: #fde8e6; --warn: #a33a2f; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; background: var(--bg); color: var(--ink); font: 14px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic", sans-serif; }
+[hidden] { display: none !important; }
+
+#nav { width: 168px; flex: none; background: #fff; border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
+#nav h1 { font-size: 17px; margin: 0 6px 14px; color: var(--accent); }
+#nav button { text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 8px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
+#nav button:hover { background: var(--bg); }
+#nav button[aria-current=page] { background: var(--accent); color: #fff; font-weight: 600; }
+#app-version { margin: auto 6px 0; font-size: 12px; color: var(--muted); }
+
+main { flex: 1; min-width: 0; overflow: auto; padding: 22px 26px 60px; }
+h2 { font-size: 19px; margin: 0 0 14px; }
+h3 { font-size: 14px; margin: 0 0 10px; color: var(--sub); }
+.box { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+.row.between { justify-content: space-between; }
+.muted { color: var(--muted); }
+.note { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
+.big { font-size: 17px; font-weight: 600; margin: 6px 0; }
+.path { font-family: Consolas, monospace; font-size: 13px; }
+
+button, select, input { font: inherit; }
+button { padding: 7px 13px; border-radius: 8px; border: 1px solid #c9d6d4; background: #fff; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.small { padding: 3px 9px; font-size: 13px; }
+input[type=text], input[type=password], input[type=search], input[type=number], select { border: 1px solid #c9d6d4; border-radius: 8px; padding: 6px 9px; background: #fff; }
+input[type=search] { min-width: 240px; }
+label { color: var(--sub); }
+label.check { display: block; margin: 6px 0; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.list { list-style: none; margin: 8px 0 0; padding: 0; }
+.list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 4px; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.list .grow { flex: 1; min-width: 180px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin: 8px 0; }
+.checks label { color: var(--ink); }
+.warn-list { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
+.warn-list p, .info-list p { margin: 2px 0; }
+.info-list { background: #eef5f3; border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
+
+.split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 10px; }
+.scroll { max-height: calc(100vh - 220px); overflow: auto; }
+table { border-collapse: collapse; width: 100%; }
+#arc-list th { text-align: left; font-size: 12px; color: var(--sub); border-bottom: 1px solid var(--line); padding: 5px 6px; position: sticky; top: 0; background: #fff; }
+#arc-list td { padding: 6px; border-bottom: 1px solid #eef2f1; vertical-align: top; }
+#arc-list td:first-child { white-space: nowrap; color: var(--muted); }
+#arc-list .meta { font-size: 12px; color: var(--muted); }
+#arc-list tbody tr { cursor: pointer; }
+#arc-list tbody tr:hover, #arc-list tbody tr.on { background: #eef5f3; }
+#arc-post { border-left: 1px solid var(--line); padding-left: 14px; }
+#arc-post h3 { font-size: 16px; color: var(--ink); margin-bottom: 4px; }
+#arc-post p { margin: 0 0 12px; white-space: pre-wrap; }
+#arc-post .path { font-size: 11px; word-break: break-all; }
+table.plain th { text-align: left; font-weight: 600; padding: 6px 14px 6px 0; white-space: nowrap; }
+table.plain td { padding: 6px 12px 6px 0; }
+
+#toast { position: fixed; right: 20px; bottom: 20px; max-width: 460px; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .2); }
+#toast.error { background: var(--warn); }

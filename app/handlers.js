@@ -104,8 +104,8 @@ function createHandlers(deps = {}) {
       return config.summary();
     },
     'config:setKey': async ({ provider, key } = {}) => {
-      deps.keys.save(provider, key);
-      deps.keys.loadIntoEnv();
+      await deps.keys.save(provider, key);
+      await deps.keys.loadIntoEnv();
       return { ok: true };
     },
     'config:pickPhotoRoot': async () => {

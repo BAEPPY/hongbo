@@ -1,9 +1,10 @@
 {
   "name": "hongbo",
-  "version": "0.1.0",
-  "description": "제주 초등학교 홍보 도우미 — 교육청 학교소식을 모든 학교 대상으로 모아 보관, 사진 폴더로 홍보글 초안, 오픈클로(OpenClaw)로 승인·게시",
+  "version": "0.2.0",
+  "description": "제주 초등학교 홍보 도우미 — 학교 홈페이지 글을 모아 보관, 사진 폴더로 홍보글 초안, 확인·승인 뒤 학교 홈페이지 두 게시판에 게시",
   "private": true,
   "license": "UNLICENSED",
+  "main": "app/main.js",
   "bin": {
     "hongbo": "bin/hongbo.js"
   },
@@ -13,7 +14,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "sync-engine": "node scripts/sync-engine.js",
-    "schools": "node scripts/build-school-list.js"
+    "schools": "node scripts/build-school-list.js",
+    "start": "electron .",
+    "smoke": "electron . --smoke"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
@@ -22,5 +25,8 @@
     "openai": "^7.15.0",
     "playwright-core": "1.63.0",
     "sharp": "^0.35.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.0"
   }
 }
