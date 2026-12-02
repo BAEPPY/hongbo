@@ -79,19 +79,39 @@ test('명령줄: 설정 → 초안 → 승인 → 계획 → 게시 기록', asy
 
   // 보관함 명령
   const archive = require('../lib/archive');
-  archive.save({ dataSid: '5', title: '한림초, 디지털 진로 체험의 날 운영', school: '한림초등학교', date: '2026-09-18', body: '□ 하나\n\n□ 둘\n\n□ 셋' });
-  archive.save({ dataSid: '6', title: '월랑유치원, 농장 체험', school: '월랑유치원', date: '2026-09-18', summary: 'x' });
+  archive.save({ sysId: 'hallim-e', bbsId: '1', nttSn: '5', board: '학교소식', title: '한림초, 디지털 진로 체험의 날 운영', school: '한림초등학교', date: '2026-09-18', body: '□ 하나\n\n□ 둘\n\n□ 셋' });
+  archive.save({ sysId: 'halla-e', bbsId: '114347', nttSn: '6', board: '공지사항', title: '2027학년도 취학 등록 공고', school: '한라초등학교', date: '2026-11-30' });
   const al = (await run(['archive', 'list', '--json'])).json;
-  assert.equal(al.count, 1); assert.equal(al.items[0].dataSid, '5');
-  assert.equal((await run(['archive', 'list', '--kindergarten', '--json'])).json.count, 2);
-  assert.equal((await run(['archive', 'show', '5', '--json'])).json.title, '한림초, 디지털 진로 체험의 날 운영');
-  assert.ok((await run(['archive', 'show', '5'])).out.includes('□ 셋'));
-  assert.equal((await run(['archive', 'stats', '--json'])).json.schools, 1);
-  assert.equal((await run(['archive', 'schools', '--json'])).json.schools[0].school, '한림초등학교');
+  assert.equal(al.count, 2); assert.equal(al.items[0].key, 'halla-e/114347/6');
+  assert.equal((await run(['archive', 'list', '--school', '한림초', '--json'])).json.count, 1);
+  assert.equal((await run(['archive', 'list', '--board', '공지사항', '--json'])).json.items[0].nttSn, '6');
+  assert.ok((await run(['archive', 'list'])).out.includes('2026-11-30 · 한라초등학교 공지사항 · 「2027학년도 취학 등록 공고」 (halla-e/114347/6 · 제목만)'));
+  assert.equal((await run(['archive', 'show', 'hallim-e/1/5', '--json'])).json.title, '한림초, 디지털 진로 체험의 날 운영');
+  assert.ok((await run(['archive', 'show', 'hallim-e/1/5'])).out.includes('□ 셋'));
+  assert.equal((await run(['archive', 'stats', '--json'])).json.schools, 2);
+  assert.ok((await run(['archive', 'schools', '--json'])).json.schools.some(x => x.school === '한림초등학교'));
   const exp = await run(['archive', 'export', '--max', '5', '--out', path.join(root, 'ex.txt'), '--json']);
   assert.equal(exp.json.ok, true); assert.ok(fs.readFileSync(path.join(root, 'ex.txt'), 'utf8').includes('제목: 한림초, 디지털 진로 체험의 날 운영'));
-  const nf = await run(['archive', 'show', '404', '--json']);
-  assert.equal(nf.code, 1); assert.match(nf.json.error, /글 번호를 찾을 수 없습니다/);
+  const nf = await run(['archive', 'show', 'x/1/404', '--json']);
+  assert.equal(nf.code, 1); assert.match(nf.json.error, /글을 찾을 수 없습니다/);
+
+  // 수집 명령 (가짜 학교 사이트)
+  const { startFakeSite } = require('./fake-site');
+  const site = await startFakeSite();
+  try {
+    require('../lib/config').save({ collect: { delayMs: 0 } });
+    const sc = await run(['scan', '--own', '--json'], { HONGBO_SITE_BASE: site.base });
+    assert.equal(sc.json.ok, true);
+    assert.equal(sc.json.own.news.newPosts.length, 18);
+    assert.equal(sc.json.own.notice.bodies, 18);
+    assert.ok(sc.json.digest.startsWith('[학교 홈페이지 수집'));
+    const before = site.requests.length;
+    const again = await run(['scan', '--own', '--max-pages', '1', '--no-bodies'], { HONGBO_SITE_BASE: site.base });
+    assert.ok(again.out.startsWith('[학교 홈페이지 수집'));
+    assert.equal(site.requests.length - before, 2);
+  } finally { await site.close(); }
+  const help = (await run(['help'])).out;
+  assert.ok(help.includes('hongbo scan [--own]') && !help.includes('교육청 학교소식 새 글'));
   const unknown = await run(['zzz']);
   assert.equal(unknown.code, 1); assert.match(unknown.err, /모르는 명령/);
 });

@@ -19,10 +19,10 @@ const HELP = `hongbo — 제주 초등학교 홍보 도우미 (기본 설정은 
   hongbo config set <항목> <값>               예) school.phone 064-740-9500 / photos.max 4 / providers.anthropic.model claude-haiku-4-5
   hongbo prompt files                        규칙·예시·연구학교 자료 편집 파일 만들기(경로 출력)
 
-훑기·보관함 (제주 모든 초등학교)
-  hongbo scan [--max-pages 6] [--no-bodies] [--no-school]   교육청 학교소식 새 글을 모두 모아 보관 + 우리 학교 게시 현황 + 새 사진 폴더 요약
-  hongbo archive list [--school 한림초] [--since 2026-09-01] [--topic 진로] [--limit 20]   보관한 글 목록
-  hongbo archive show <글번호>                 글 하나 전체 (본문·첨부 이름·주소)
+수집·보관함 (학교 홈페이지)
+  hongbo scan [--own] [--max-pages 3] [--no-bodies]   우리 학교 두 게시판과 고른 학교의 새 글을 모아 보관 + 공지사항에 없는 학교소식 + 새 사진 폴더 요약
+  hongbo archive list [--school 한림초] [--board 공지사항] [--since 2026-09-01] [--topic 진로] [--limit 20]   보관한 글 목록
+  hongbo archive show <학교ID/게시판ID/글번호>   글 하나 전체 (본문·첨부 이름·주소)
   hongbo archive stats [--since …]            학교별·주제별·날짜별 통계
   hongbo archive schools                      보관함에 있는 학교 목록
   hongbo archive export [--since …] [--school …] [--max 30] [--out 파일]   글 엔진 예시 형식으로 내보내기
@@ -135,24 +135,23 @@ async function main() {
 
   if (cmd === 'scan') {
     const scan = require('../lib/scan');
-    const r = await scan.runScan(cfg, { maxPages: args.flags['max-pages'] ? Number(args.flags['max-pages']) : undefined, fetchBodies: args.flags.bodies !== false,
-      skipSchool: args.flags.school === false, skipSearch: args.flags.search === false });
+    const r = await scan.runScan(cfg, { only: args.flags.own ? 'own' : 'all', maxPages: args.flags['max-pages'] ? Number(args.flags['max-pages']) : undefined, fetchBodies: args.flags.bodies !== false });
     const digest = scan.formatDigest(r, cfg);
     return print(Object.assign({ ok: true, digest }, r), digest);
   }
 
   if (cmd === 'archive') {
     const archive = require('../lib/archive');
-    const q = { school: args.flags.school, since: args.flags.since, until: args.flags.until, topic: args.flags.topic, limit: args.flags.limit ? Number(args.flags.limit) : 20, excludeKindergarten: args.flags.kindergarten !== true };
-    const line = e => `${e.date} · ${e.school} · 「${e.title}」 (${e.dataSid}${e.topics && e.topics.length ? ' · ' + e.topics.slice(0, 3).join('·') : ''}${e.hasBody ? '' : ' · 요약만'})`;
+    const q = { school: args.flags.school, board: args.flags.board, since: args.flags.since, until: args.flags.until, topic: args.flags.topic, limit: args.flags.limit ? Number(args.flags.limit) : 20 };
+    const line = e => `${e.date} · ${e.school} ${e.board} · 「${e.title}」 (${e.key}${e.topics && e.topics.length ? ' · ' + e.topics.slice(0, 3).join('·') : ''}${e.hasBody ? '' : ' · 제목만'})`;
     if (sub === 'list' || !sub) {
       const items = archive.list(q);
       return print({ ok: true, count: items.length, items }, () => items.length ? items.map(line).join('\n') : '보관한 글이 없습니다. 먼저 hongbo scan 을 실행하세요.');
     }
     if (sub === 'show') {
       const post = rest[0] && archive.get(rest[0]);
-      if (!post) return fail('글 번호를 찾을 수 없습니다: ' + (rest[0] || '(없음)') + '  (hongbo archive list 로 번호를 확인하세요)');
-      return print(Object.assign({ ok: true }, post), () => `${post.school} · ${post.date}${post.phone ? ' · ' + post.phone : ''}\n제목: ${post.title}\n${post.url}\n\n${post.body || '(본문 없음 — 요약)\n' + (post.summary || '')}${post.files && post.files.length ? '\n\n첨부: ' + post.files.map(f => f.name).join(', ') : ''}`);
+      if (!post) return fail('글을 찾을 수 없습니다: ' + (rest[0] || '(없음)') + '  (hongbo archive list 로 "학교ID/게시판ID/글번호"를 확인하세요)');
+      return print(Object.assign({ ok: true }, post), () => `${post.school} ${post.board} · ${post.date}\n제목: ${post.title}\n${post.url || ''}\n\n${post.body || '(본문 없음 — 제목만 보관)'}${post.files && post.files.length ? '\n\n첨부: ' + post.files.map(f => f.name).join(', ') : ''}`);
     }
     if (sub === 'stats') {
       const st = archive.stats(q);
