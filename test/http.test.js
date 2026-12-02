@@ -67,10 +67,28 @@ test('시험용 주소에도 금지 경로는 그대로 적용된다', async () 
   } finally { delete process.env.HONGBO_SITE_BASE; }
 });
 
-test('200 이 아니면 오류', async () => {
-  const srv = await echoServer((req, res) => { res.writeHead(503); res.end('x'); });
+test('잠깐의 503 은 한 번 쉬었다가 다시 요청한다', async () => {
+  let n = 0;
+  const srv = await echoServer((req, res) => { n++; if (n === 1) { res.writeHead(503); return res.end('x'); } res.writeHead(200); res.end('ok ' + req.method); });
   process.env.HONGBO_SITE_BASE = srv.base;
   try {
-    await assert.rejects(http.createSession({ delayMs: 0 }).get(srv.base + '/halla-e/main.do'), /학교 홈페이지 응답 503/);
+    const slept = [];
+    const s = http.createSession({ delayMs: 1500, sleep: async ms => { slept.push(ms); } });
+    assert.equal(await s.get(srv.base + '/halla-e/main.do'), 'ok GET');
+    assert.equal(n, 2);
+    assert.deepEqual(slept, [3000]);                    // 다시 요청하기 전에 평소의 두 배를 쉰다
+  } finally { delete process.env.HONGBO_SITE_BASE; await srv.close(); }
+});
+
+test('200 이 아니면 오류 (503 은 한 번만 다시 해 본다)', async () => {
+  let n = 0;
+  const srv = await echoServer((req, res) => { n++; res.writeHead(req.url === '/halla-e/404.do' ? 404 : 503); res.end('x'); });
+  process.env.HONGBO_SITE_BASE = srv.base;
+  try {
+    const s = http.createSession({ delayMs: 0, sleep: async () => {} });
+    await assert.rejects(s.get(srv.base + '/halla-e/main.do'), /학교 홈페이지 응답 503/);
+    assert.equal(n, 2);
+    await assert.rejects(s.get(srv.base + '/halla-e/404.do'), /학교 홈페이지 응답 404/);
+    assert.equal(n, 3);                                 // 404 는 다시 하지 않는다
   } finally { delete process.env.HONGBO_SITE_BASE; await srv.close(); }
 });

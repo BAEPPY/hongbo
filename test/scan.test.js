@@ -141,6 +141,19 @@ test('본문 한 건이 실패해도 그 글은 제목만 보관하고 다음 �
   assert.equal(archive.get('halla-e/114347/40782343').body, undefined);
 });
 
+test('본문이 비어 있는 글(첨부만 있는 공지)은 본문 수에 세지 않는다', async () => {
+  const cfg = await fresh({}, { collect: { delayMs: 0, maxBodies: 12 } });
+  const fetchView = async (board, nttSn, o) => {
+    const v = await ss.fetchView(board, nttSn, o);
+    return nttSn === '40784686' ? Object.assign(v, { body: '', paragraphs: [] }) : v;
+  };
+  const r = await scan.runScan(cfg, { only: 'own', fetchers: { fetchView } });
+  assert.equal(count('POST', /114347/), 12);               // 한도는 요청 수로 센다
+  assert.equal(r.own.notice.bodies, 11);
+  assert.equal(archive.list({ sysId: 'halla-e', bbsId: '114347', hasBody: true, limit: 100 }).length, 11);
+  assert.deepEqual(archive.get('halla-e/114347/40784686').files.map(f => f.name).length, 3);   // 첨부 이름은 남긴다
+});
+
 test('고른 다른 학교: 1쪽만, 본문은 5건까지. only: own 이면 읽지 않는다', async () => {
   const follow = [{ sysId: 'gosan-e', name: '고산초등학교', boards: [{ name: '공지사항', mi: '103525', bbsId: '115449' }] }];
   const cfg = await fresh({}, { follow });
