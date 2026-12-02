@@ -16,6 +16,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/build-windows.yml'
+      - '.gitattributes'
 
 permissions:
   contents: read
@@ -39,6 +40,11 @@ jobs:
         run: npm run smoke
       - name: 설치 파일 만들기
         run: npm run dist:win
+      - name: 꾸린 프로그램이 뜨는지 확인
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/win-unpacked/hongbo.exe" -ArgumentList "--smoke" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "꾸린 프로그램의 점검이 실패했습니다 (종료 코드 $($p.ExitCode))"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: hongbo-setup

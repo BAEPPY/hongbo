@@ -40,7 +40,8 @@ const ANSWERS = {
   'schools:boards': { boards: [{ name: '공지사항', mi: '103525', bbsId: '115449', group: '교육소식' }, { name: '가정통신문', mi: '103527', bbsId: '115450', group: '' }, { name: '학교행사', mi: '103536', bbsId: '115452', group: '' }, { name: '알림판', mi: '103555', bbsId: '115466', group: '' }, { name: '게시판', mi: '103561', bbsId: '115470', group: '' }],
     suggested: [{ name: '공지사항', mi: '103525', bbsId: '115449', group: '교육소식' }, { name: '학교행사', mi: '103536', bbsId: '115452', group: '' }] },
   'school:readOnce': { sysId: 'gosan-e', name: '고산초등학교', boards: [{ name: '공지사항', newPosts: [{}, {}], bodies: 2, error: null }] },
-  'follow:add': [], 'follow:remove': [], 'school:setOwn': Object.assign({ missing: ['news'] }, CONFIG), 'schools:refresh': { count: 215 },
+  'follow:add': [], 'follow:remove': [], 'school:setOwn': { changed: false, needsPick: ['news'], found: { notice: { name: '공지사항', mi: '103525', bbsId: '115449' } }, school: { sysId: 'gosan-e', name: '고산초등학교' },
+    boards: [{ name: '공지사항', mi: '103525', bbsId: '115449', group: '교육소식' }, { name: '학교행사', mi: '103536', bbsId: '115452', group: '' }, { name: '알림판', mi: '103555', bbsId: '115466', group: '' }] }, 'schools:refresh': { count: 215 },
   'backfill:status': { running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } },
   'backfill:start': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
   'backfill:stop': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
@@ -59,6 +60,7 @@ async function open(overrides) {
       call: async (name, payload) => {
         window.__calls.push([name, payload === undefined ? null : payload]);
         if (name === 'scan:run') { await new Promise(r => setTimeout(r, 200)); return answers['scan:last']; }
+        if (name === 'school:setOwn' && payload && payload.boards) return Object.assign({ changed: true }, JSON.parse(JSON.stringify(answers['config:get'])));
         if (answers[name] && answers[name].__error) throw new Error(answers[name].__error);
         return name in answers ? JSON.parse(JSON.stringify(answers[name])) : null;
       },
@@ -210,10 +212,23 @@ test('학교: 검색 → 게시판 보기 → 계속 읽기', { skip }, async ()
   await page.locator('#follow-list .follow-remove').first().click();
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'follow:remove'));
   assert.deepEqual(await calls('follow:remove'), [{ sysId: 'gosan-e' }]);
-  // 우리 학교로 설정: 못 찾은 게시판을 알려 준다
+  // 우리 학교로 설정: 이름이 맞는 게시판이 없으면 바꾸지 않고, 두 게시판을 고르게 한다
+  assert.equal(await page.isVisible('#own-pick-box'), false);
   await page.locator('#sch-list li').first().locator('.sch-own').click();
-  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'school:setOwn'));
-  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('학교소식'));
+  await page.waitForSelector('#own-pick-box:visible');
+  assert.deepEqual(await calls('school:setOwn'), [{ sysId: 'gosan-e' }]);
+  assert.ok((await page.textContent('#own-pick-help')).includes('"학교소식"'));
+  assert.equal(await page.inputValue('#own-pick-notice'), '115449');           // 찾은 게시판은 미리 골라 둔다
+  assert.equal(await page.inputValue('#own-pick-news'), '');
+  await page.click('#own-pick-save');                                            // 고르지 않고 누르면 보내지 않는다
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('골라 주세요'));
+  assert.equal((await calls('school:setOwn')).length, 1);
+  await page.selectOption('#own-pick-news', '115452');
+  await page.click('#own-pick-save');
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'school:setOwn').length === 2);
+  assert.deepEqual((await calls('school:setOwn'))[1], { sysId: 'gosan-e', boards: { news: { bbsId: '115452' }, notice: { bbsId: '115449' } } });
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('설정했습니다'));
+  assert.equal(await page.isVisible('#own-pick-box'), false);
 });
 
 test('설정: 키는 저장 뒤 입력란에서 사라지고, 암호 칸은 없다', { skip }, async () => {
@@ -230,6 +245,8 @@ test('설정: 키는 저장 뒤 입력란에서 사라지고, 암호 칸은 없�
   await page.locator('#portal-id').blur();
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'config:set'));
   assert.deepEqual((await calls('config:set'))[0], { path: 'login.portalId', value: 'teacher01' });
+  assert.equal(await page.inputValue('#principal'), '오상남');
+  await page.fill('#principal', '김가나'); await page.locator('#principal').blur();
   await page.selectOption('.photos-mode[data-board=notice]', 'both');
   await page.uncheck('#login-extend');
   await page.click('#pick-photo-root');
@@ -237,6 +254,7 @@ test('설정: 키는 저장 뒤 입력란에서 사라지고, 암호 칸은 없�
   const sets = await calls('config:set');
   assert.ok(sets.some(c => c.path === 'boards.notice.photos' && c.value === 'both'));
   assert.ok(sets.some(c => c.path === 'login.extend' && c.value === false));
+  assert.ok(sets.some(c => c.path === 'school.principal' && c.value === '김가나'));
   // 인증서 암호를 넣는 칸은 없다 (AI 키 칸 하나만 password 형식)
   assert.equal(await page.locator('#view-settings input[type=password]').count(), 1);
   assert.ok((await page.textContent('#view-settings')).includes('인증서 암호를 넣는 칸은 없습니다'));

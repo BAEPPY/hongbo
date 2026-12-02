@@ -46,8 +46,12 @@ test('키: 암호화해서 저장하고 환경 변수로 싣는다', async () =>
   assert.equal(keys.has('anthropic'), true); assert.equal(keys.has('openai'), false);
   const prev = process.env.ANTHROPIC_API_KEY;
   try {
-    delete process.env.ANTHROPIC_API_KEY; await keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'sk-ant-test');
-    process.env.ANTHROPIC_API_KEY = 'from-env'; await keys.loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'from-env');
+    assert.equal(process.env.ANTHROPIC_API_KEY, 'sk-ant-test');               // 저장하면 바로 쓴다
+    // 프로그램을 다시 켰을 때: 저장해 둔 키를 풀어 싣는다
+    delete process.env.ANTHROPIC_API_KEY; await createKeys(fakeSafe).loadIntoEnv(); assert.equal(process.env.ANTHROPIC_API_KEY, 'sk-ant-test');
+    // 사용자가 환경 변수로 직접 준 키가 있으면 건드리지 않는다
+    process.env.ANTHROPIC_API_KEY = 'from-env'; const onStart = createKeys(fakeSafe); await onStart.loadIntoEnv();
+    assert.equal(process.env.ANTHROPIC_API_KEY, 'from-env'); assert.equal(onStart.isFromStore('anthropic'), false);
   } finally { if (prev == null) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = prev; }
   await assert.rejects(keys.save('nope', 'x'), /모르는 AI 회사/);
   await assert.rejects(keys.save('anthropic', '   '), /키가 비어/);
@@ -151,15 +155,32 @@ test('학교: 찾기, 게시판 보기, 우리 학교로 설정', async () => {
   const none = await h['schools:boards']({ sysId: 'none-m' });
   assert.deepEqual([none.boards, none.suggested], [[], []]); assert.match(none.error, /응답 404/);
 
-  const set = await h['school:setOwn']({ sysId: 'gosan-e' });
-  assert.deepEqual(set.missing, ['news']);                                   // 고산초에는 "학교소식"이라는 게시판이 없다
+  // 이름이 "학교소식"·"공지사항"인 게시판이 다 있으면 바로 바꾼다
+  const same = await h['school:setOwn']({ sysId: 'halla-e' });
+  assert.deepEqual([same.changed, same.needsPick], [true, undefined]);
+
+  // 고산초에는 "학교소식"이 없다 → 바꾸지 않고, 고르라고 게시판 목록을 돌려준다
+  const ask = await h['school:setOwn']({ sysId: 'gosan-e' });
+  assert.deepEqual([ask.changed, ask.needsPick, ask.found.notice.bbsId], [false, ['news'], '115449']);
+  assert.ok(ask.boards.some(x => x.name === '학교행사'));
+  assert.equal(config.load().school.sysId, 'halla-e');                        // 학교ID 와 게시판 번호가 따로 놀지 않게, 아직 아무것도 바꾸지 않았다
+  assert.equal(config.load().boards.notice.bbsId, '114347');
+
+  await assert.rejects(h['school:setOwn']({ sysId: 'gosan-e', boards: { news: { bbsId: '115449' }, notice: { bbsId: '115449' } } }), /서로 다른/);
+  await assert.rejects(h['school:setOwn']({ sysId: 'gosan-e', boards: { news: { bbsId: '999999' }, notice: { bbsId: '115449' } } }), /그 학교의 게시판이 아닙니다/);
+  const set = await h['school:setOwn']({ sysId: 'gosan-e', boards: { news: { bbsId: '115452' }, notice: { bbsId: '115449' } } });
+  assert.equal(set.changed, true);
   const c = config.load();
   assert.deepEqual([c.school.name, c.school.short, c.school.phone, c.school.sysId, c.school.principal], ['고산초등학교', '고산초', '064-793-1800', 'gosan-e', '']);
+  assert.deepEqual([c.boards.news.name, c.boards.news.mi, c.boards.news.bbsId, c.boards.news.photos], ['학교행사', '103536', '115452', 'attach']);
   assert.deepEqual([c.boards.notice.mi, c.boards.notice.bbsId, c.boards.notice.photos], ['103525', '115449', 'body']);
-  const back = await h['school:setOwn']({ sysId: 'halla-e' });
-  assert.deepEqual(back.missing, []);
-  assert.deepEqual([config.load().boards.news.bbsId, config.load().boards.notice.bbsId], ['114350', '114347']);
+
+  // 게시판 메뉴를 못 읽으면 학교를 바꾸지 않는다
+  await assert.rejects(h['school:setOwn']({ sysId: 'none-m' }), /학교를 바꾸지 않았습니다/);
+  assert.equal(config.load().school.sysId, 'gosan-e');
   await assert.rejects(h['school:setOwn']({ sysId: 'zzz' }), /학교 목록에 없는 학교/);
+  await h['config:set']({ path: 'school.principal', value: '김가나' });
+  assert.equal(config.load().school.principal, '김가나');
 });
 
 test('계속 읽는 학교는 10곳까지, 게시판은 3개까지', async () => {
@@ -297,4 +318,18 @@ test('전체 읽기: 사이트가 실패하면 멈추고 이유를 알린다', a
     assert.match(st.error, /학교소식: 학교 홈페이지 응답 503/);
     assert.equal(st.notice.done, false);                                       // 앞 게시판이 실패하면 다음 게시판으로 넘어가지 않는다
   } finally { scan.readAll = real; }
+});
+
+test('키를 고쳐 저장하면 다시 켜지 않아도 새 키가 쓰이고, "환경 변수"라고 잘못 표시하지 않는다', async () => {
+  const { h } = await fresh();
+  const prev = process.env.OPENAI_API_KEY; delete process.env.OPENAI_API_KEY;
+  try {
+    await h['config:setKey']({ provider: 'openai', key: 'sk-first-1111111' });
+    await h['config:setKey']({ provider: 'openai', key: 'sk-second-2222222' });
+    assert.equal(process.env.OPENAI_API_KEY, 'sk-second-2222222');
+    const got = await h['config:get']();
+    assert.equal(got.providers.openai.keyHint, 'sk-seco…2222');
+    assert.equal(got.providers.openai.fromEnv, false);
+    assert.equal(got.providers.anthropic.fromEnv, !!process.env.ANTHROPIC_API_KEY);
+  } finally { if (prev == null) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prev; }
 });

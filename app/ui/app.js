@@ -238,15 +238,33 @@
       ]));
     }
   }
-  async function setOwn(school) {
-    const r = await call('school:setOwn', { sysId: school.sysId });
+  /** 우리 학교 바꾸기. 이름이 맞는 게시판이 없으면 아무것도 바꾸지 않고 두 게시판을 고르게 한다. */
+  async function setOwn(school, boards) {
+    const r = await call('school:setOwn', boards ? { sysId: school.sysId, boards } : { sysId: school.sysId });
     if (!r) return;
-    state.config = r;
+    if (r.changed) {
+      state.config = r;
+      $('#own-pick-box').hidden = true;
+      toast(`${school.name}(으)로 설정했습니다. [설정]에서 교장 이름을 확인해 주세요.`);
+      fillArchiveSelects();
+      return;
+    }
     const names = { news: '학교소식', notice: '공지사항' };
-    toast(r.missing && r.missing.length
-      ? `${school.name}(으)로 설정했습니다. 다만 이 학교에는 "${r.missing.map(k => names[k]).join('", "')}"(이)라는 게시판이 없어 그 게시판은 예전 값 그대로입니다.`
-      : `${school.name}(으)로 설정했습니다.`, !!(r.missing && r.missing.length));
-    fillArchiveSelects();
+    state.ownPick = { school };
+    $('#own-pick-box').hidden = false;
+    $('#own-pick-title').textContent = `${school.name}: 글을 올리는 두 게시판을 골라 주세요`;
+    $('#own-pick-help').textContent = `이 학교에는 "${(r.needsPick || []).map(k => names[k]).join('", "')}"(이)라는 이름의 게시판이 없습니다. 고르기 전에는 아무것도 바뀌지 않습니다.`;
+    for (const key of ['news', 'notice']) {
+      const sel = clear($('#own-pick-' + key));
+      sel.appendChild(option('', '(고르세요)'));
+      for (const b of r.boards || []) sel.appendChild(option(b.bbsId, b.group ? `${b.group} > ${b.name}` : b.name));
+      sel.value = (r.found && r.found[key] && r.found[key].bbsId) || '';
+    }
+  }
+  function saveOwnPick() {
+    const news = $('#own-pick-news').value, notice = $('#own-pick-notice').value;
+    if (!state.ownPick || !news || !notice) { toast('두 게시판을 모두 골라 주세요.', true); return; }
+    setOwn(state.ownPick.school, { news: { bbsId: news }, notice: { bbsId: notice } });
   }
 
   /* ── 설정 ─────────────────────────────────────────────── */
@@ -268,6 +286,7 @@
     $('#key-hint').textContent = p.hasKey ? `저장된 키: ${p.keyHint}${p.fromEnv ? ' (환경 변수)' : ''}` : '아직 키가 없습니다.';
     $('#photo-root').textContent = c.photoRoot || '(고르지 않음)';
     $('#own-school').textContent = `${c.school.name} · ${c.school.phone || ''}`;
+    $('#principal').value = c.school.principal || '';
     for (const k of ['news', 'notice']) {
       $(`#own-${k}-name`).textContent = c.boards[k].name;
       $(`#own-${k}-id`).textContent = `게시판 번호 ${c.boards[k].bbsId}`;
@@ -325,6 +344,7 @@
     $('#sch-refresh').addEventListener('click', async e => { e.target.disabled = true; const r = await call('schools:refresh'); e.target.disabled = false; if (r) { toast(`학교 목록을 새로 받았습니다 (${r.count}곳).`); searchSchools(); } });
     $('#sch-read-once').addEventListener('click', readOnce);
     $('#sch-follow').addEventListener('click', follow);
+    $('#own-pick-save').addEventListener('click', saveOwnPick);
     $('#provider').addEventListener('change', async e => { if (await setConfig('provider', e.target.value)) renderSettings(); });
     $('#model').addEventListener('change', e => setConfig(`providers.${$('#provider').value}.model`, e.target.value.trim()));
     $('#key-save').addEventListener('click', async () => {
@@ -336,6 +356,7 @@
     });
     $('#pick-photo-root').addEventListener('click', async () => { const c = await call('config:pickPhotoRoot'); if (c) { state.config = c; renderSettings(); } });
     for (const s of $$('.photos-mode')) s.addEventListener('change', e => setConfig(`boards.${s.dataset.board}.photos`, e.target.value));
+    bindText('#principal', 'school.principal');
     bindText('#portal-id', 'login.portalId'); bindText('#cert-user', 'login.certUser'); bindText('#expect-name', 'login.expectName');
     $('#login-extend').addEventListener('change', e => setConfig('login.extend', e.target.checked));
     $('#every-hours').addEventListener('change', e => setConfig('collect.everyHours', e.target.value));

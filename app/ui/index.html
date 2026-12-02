@@ -78,6 +78,15 @@
       </div>
       <ul id="sch-list" class="list"></ul>
     </div>
+    <div class="box" id="own-pick-box" hidden>
+      <h3 id="own-pick-title"></h3>
+      <p class="muted" id="own-pick-help"></p>
+      <div class="row">
+        <label>학교소식으로 쓸 게시판 <select id="own-pick-news"></select></label>
+        <label>공지사항으로 쓸 게시판 <select id="own-pick-notice"></select></label>
+        <button type="button" id="own-pick-save" class="primary">이 게시판으로 설정</button>
+      </div>
+    </div>
     <div class="box" id="sch-boards-box" hidden>
       <h3 id="sch-boards-title"></h3>
       <p class="muted">읽을 게시판을 3개까지 고르세요. 로그인 없이 읽히는 글만 읽습니다.</p>
@@ -118,6 +127,8 @@
     <div class="box">
       <h3>우리 학교와 게시판</h3>
       <p id="own-school"></p>
+      <div class="row"><label>교장 이름 <input type="text" id="principal" size="10" autocomplete="off"></label>
+        <span class="muted">글 첫 문장의 "○○초등학교(교장 ○○○)"에 들어갑니다.</span></div>
       <table class="plain">
         <tr><th id="own-news-name">학교소식</th><td id="own-news-id" class="muted"></td>
           <td><label>사진 <select class="photos-mode" data-board="news"><option value="attach">첨부 파일로</option><option value="body">본문에 넣기</option><option value="both">둘 다</option></select></label></td></tr>

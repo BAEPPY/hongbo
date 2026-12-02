@@ -68,9 +68,10 @@ async function start() {
       await step('schools', async () => { const n = (await core.handlers['schools:search']({ q: '초등학교' })).length; if (!n) throw new Error('학교 목록이 비어 있음'); return n; });
       await step('sharp', async () => { const m = await require('sharp')({ create: { width: 2, height: 2, channels: 3, background: '#fff' } }).jpeg().toBuffer(); return m.length > 0 ? 'ok' : 'empty'; });
       await step('browser', async () => typeof require('playwright-core').chromium.launchPersistentContext === 'function' ? 'ok' : 'missing');
+      if (process.env.HONGBO_SMOKE_FAIL) await step('forced', async () => { throw new Error('일부러 낸 실패(시험용)'); });
       console.log((ok ? 'SMOKE OK ' : 'SMOKE FAIL ') + parts.join(' '));
-      process.exitCode = ok ? 0 : 1;
-      app.quit();
+      await core.dispose().catch(() => {});
+      app.exit(ok ? 0 : 1);                                   // app.quit() 은 종료 코드를 0 으로 끝낸다. 실패를 실패로 알리려면 exit 를 써야 한다
     });
   } else {
     core.scheduler.start();                                   // 켤 때 한 번, 그 뒤 설정한 시간마다 수집

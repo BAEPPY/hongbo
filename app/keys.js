@@ -14,7 +14,11 @@ function createKeys(safeStorage) {
   const readRaw = () => { try { const r = JSON.parse(fs.readFileSync(config.file(), 'utf8')); return r && typeof r === 'object' && !Array.isArray(r) ? r : {}; } catch (e) { return {}; } };
   const writeRaw = raw => { fs.mkdirSync(config.home(), { recursive: true }); fs.writeFileSync(config.file(), JSON.stringify(raw, null, 2) + '\n', 'utf8'); };
 
+  const loaded = new Set();                                   // 이 프로그램이 환경 변수에 실어 둔 회사들
+
   return {
+    /** 그 회사의 키가 (사용자의 환경 변수가 아니라) 저장해 둔 것에서 온 것인지 */
+    isFromStore(providerId) { return loaded.has(providerId); },
     async save(providerId, key) {
       if (!providers.isKnown(providerId)) throw new Error('모르는 AI 회사입니다: ' + providerId);
       const value = String(key || '').trim();
@@ -27,6 +31,8 @@ function createKeys(safeStorage) {
       else { entry.apiKey = value; delete entry.apiKeyEnc; }
       raw.providers[providerId] = entry;
       writeRaw(raw);
+      process.env[providers.get(providerId).envKeys[0]] = value;     // 방금 저장한 키를 바로 쓴다(다시 켜지 않아도)
+      loaded.add(providerId);
     },
     has(providerId) {
       const e = (readRaw().providers || {})[providerId] || {};
@@ -38,10 +44,11 @@ function createKeys(safeStorage) {
       const all = readRaw().providers || {};
       for (const p of providers.PROVIDERS) {
         const enc = all[p.id] && all[p.id].apiKeyEnc;
-        if (!enc || p.envKeys.some(e => !!process.env[e])) continue;
+        if (!enc || (!loaded.has(p.id) && p.envKeys.some(e => !!process.env[e]))) continue;   // 사용자가 직접 준 환경 변수는 건드리지 않는다
         try {
           const r = await safeStorage.decryptStringAsync(Buffer.from(enc, 'base64'));
           process.env[p.envKeys[0]] = r.result;
+          loaded.add(p.id);
           if (r.shouldReEncrypt) {                              // 저장소의 열쇠가 바뀌었으면 새 열쇠로 다시 암호화해 둔다
             const raw = readRaw();
             raw.providers[p.id].apiKeyEnc = (await safeStorage.encryptStringAsync(r.result)).toString('base64');

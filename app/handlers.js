@@ -67,6 +67,12 @@ function createHandlers(deps = {}) {
   let queue = Promise.resolve();
   const inLine = fn => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
   const session = () => createSession({ delayMs: config.load().collect.delayMs });
+  /** 화면에 보내는 설정 요약. 프로그램이 저장해 둔 키를 "환경 변수"라고 표시하지 않는다. */
+  const summary = () => {
+    const out = config.summary();
+    for (const id of Object.keys(out.providers)) if (deps.keys && deps.keys.isFromStore && deps.keys.isFromStore(id)) out.providers[id].fromEnv = false;
+    return out;
+  };
 
   async function runScan() {
     emit('scan:state', { running: true });
@@ -121,12 +127,12 @@ function createHandlers(deps = {}) {
   const handlers = {
     'app:info': async () => ({ version: deps.appVersion || require('../package.json').version, home: config.home(), hasBrowserProfile: fs.existsSync(browser.profileDir()) }),
 
-    'config:get': async () => config.summary(),
+    'config:get': async () => summary(),
     'config:set': async ({ path, value } = {}) => {
       const rule = SETTABLE.find(([re]) => re.test(String(path || '')));
       if (!rule) throw new Error('바꿀 수 없는 설정입니다: ' + path);
       config.setPath(path, rule[1](value));
-      return config.summary();
+      return summary();
     },
     'config:setKey': async ({ provider, key } = {}) => {
       await deps.keys.save(provider, key);
@@ -136,7 +142,7 @@ function createHandlers(deps = {}) {
     'config:pickPhotoRoot': async () => {
       const dir = deps.pickFolder ? await deps.pickFolder() : null;
       if (dir) config.save({ photoRoot: dir });
-      return config.summary();
+      return summary();
     },
 
     'schools:search': async ({ q, level } = {}) => directory.search(String(q || '').slice(0, 40), { level: level || undefined, limit: 50 }),
@@ -153,22 +159,34 @@ function createHandlers(deps = {}) {
         return { boards, suggested: ss.suggestBoards(boards) };
       } catch (e) { return { boards: [], suggested: [], error: e.message }; }
     }),
-    'school:setOwn': async ({ sysId } = {}) => inLine(async () => {
+    /**
+     * 우리 학교 바꾸기. 학교ID 와 두 게시판 번호가 따로 놀지 않게, 두 게시판이 모두 정해졌을 때만 한꺼번에 바꾼다.
+     *   이름이 "학교소식"·"공지사항"인 게시판이 다 있으면 바로 바꾸고 { changed: true },
+     *   없는 것이 있으면 아무것도 바꾸지 않고 { changed: false, needsPick, boards } 를 돌려준다 → 화면에서 골라 boards 와 함께 다시 부른다.
+     */
+    'school:setOwn': async ({ sysId, boards } = {}) => inLine(async () => {
       const school = directory.find(String(sysId || ''));
       if (!school) throw new Error('학교 목록에 없는 학교입니다: ' + sysId);
-      const cfg = config.load();
-      const same = cfg.school.sysId === school.sysId;
-      const patch = { school: { name: school.name, short: shortNameOf(school.name), phone: school.phone || '', sysId: school.sysId, principal: same ? cfg.school.principal : '' }, boards: {} };
-      const missing = [];
-      let boards = [];
-      try { boards = await ss.fetchBoards(school.sysId, { session: session() }); } catch (e) { /* 메뉴를 못 읽으면 둘 다 못 찾은 것으로 */ }
+      let menu;
+      try { menu = await ss.fetchBoards(school.sysId, { session: session() }); }
+      catch (e) { throw new Error('그 학교의 게시판을 읽지 못해 학교를 바꾸지 않았습니다: ' + e.message); }
+      if (!menu.length) throw new Error('그 학교의 게시판을 찾지 못해 학교를 바꾸지 않았습니다.');
+      const pick = {};
       for (const [key, name] of [['news', '학교소식'], ['notice', '공지사항']]) {
-        const hit = boards.find(b => b.name === name);
-        if (hit) patch.boards[key] = { name: hit.name, mi: hit.mi, bbsId: hit.bbsId };
-        else missing.push(key);
+        const want = boards && boards[key] && String(boards[key].bbsId);
+        const hit = want ? menu.find(b => b.bbsId === want) : menu.find(b => b.name === name);
+        if (want && !hit) throw new Error('그 학교의 게시판이 아닙니다. 게시판을 다시 골라 주세요.');
+        if (hit) pick[key] = { name: hit.name, mi: hit.mi, bbsId: hit.bbsId };
       }
-      config.save(patch);
-      return Object.assign({ missing }, config.summary());
+      const needsPick = ['news', 'notice'].filter(k => !pick[k]);
+      if (needsPick.length) return { changed: false, needsPick, found: pick, boards: menu, school: { sysId: school.sysId, name: school.name } };
+      if (pick.news.bbsId === pick.notice.bbsId) throw new Error('두 게시판을 서로 다른 것으로 골라 주세요.');
+      const cfg = config.load();
+      config.save({
+        school: { name: school.name, short: shortNameOf(school.name), phone: school.phone || '', sysId: school.sysId, principal: cfg.school.sysId === school.sysId ? cfg.school.principal : '' },
+        boards: { news: pick.news, notice: pick.notice }
+      });
+      return Object.assign({ changed: true }, summary());
     }),
 
     'follow:add': async (p) => {
