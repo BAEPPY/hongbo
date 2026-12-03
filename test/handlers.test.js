@@ -333,3 +333,85 @@ test('키를 고쳐 저장하면 다시 켜지 않아도 새 키가 쓰이고, "
     assert.equal(got.providers.anthropic.fromEnv, !!process.env.ANTHROPIC_API_KEY);
   } finally { if (prev == null) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prev; }
 });
+
+/* ── 활동: 새 활동 → 초안 → 승인 → 복사 ─────────────────────────────── */
+
+test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사한다', async () => {
+  const { makePhotos, mockAnthropic } = require('./helpers');
+  const ai = await mockAnthropic();
+  const saved = { key: process.env.ANTHROPIC_API_KEY, url: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-test'; process.env.ANTHROPIC_BASE_URL = ai.baseURL;
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hongbo-h-act-'));
+  const srcDir = path.join(base, '카메라'); await makePhotos(srcDir, 2);
+  const picked = [path.join(srcDir, 'IMG_1.jpg'), path.join(srcDir, 'IMG_2.jpg')];
+  const opened = [], copied = [];
+  const fallback = path.join(base, '문서', '홍보사진');
+  try {
+    const { h } = await fresh({ pickFiles: async () => picked, openPath: async p => { opened.push(p); }, copyText: t => { copied.push(t); }, defaultPhotoRoot: fallback });
+    assert.deepEqual(await h['activities:list'](), []);
+    assert.deepEqual(await h['activity:pickPhotos'](), { paths: picked });
+
+    // 사진 폴더를 정하지 않은 채 만들면 문서/홍보사진 을 만들어 쓰고 알려 준다
+    const made = await h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', detail: '감귤을 땄다', photos: picked });
+    assert.equal(made.photoRootCreated, fallback);
+    assert.deepEqual(made.skipped, []);
+    const name = made.detail.name;
+    assert.equal(name, '2026-11-28 3학년 감귤 따기 체험');
+    assert.equal(config.load().photoRoot, fallback);
+    assert.equal((await h['activity:create']({ date: '2026-11-29', target: '학부모', activity: '연수', detail: 'x' })).photoRootCreated, null);
+    assert.deepEqual((await h['activities:list']()).map(a => [a.name, a.state, a.photoCount, a.hasMemo, a.title]), [['2026-11-29 학부모 연수', 'new', 0, true, null], [name, 'new', 2, true, null]]);
+
+    const d = await h['activity:draft']({ name, note: '', rank: false });
+    assert.equal(d.state, 'drafted');
+    assert.equal(d.photos.length, 2);
+    assert.equal((await h['activities:list']()).find(a => a.name === name).title, d.draft.title);
+    assert.ok((await h['activity:thumb']({ name, index: 1 })).startsWith('data:image/jpeg;base64,'));
+    assert.equal((await h['activity:saveMemo']({ name, text: '대상: 3학년\n내용: 감귤을 땄다\n규모: 70명' })).draft.stale, true);
+    assert.equal((await h['activity:saveDraft']({ name, title: '고친 제목', body: d.draft.body })).draft.title, '고친 제목');
+    const ap = await h['activity:approve']({ name, title: '고친 제목', body: d.draft.body, photos: [1], descs: { 1: '귤을 따는 모습' } });
+    assert.deepEqual([ap.state, ap.approved.photoDescs], ['approved', ['귤을 따는 모습']]);
+    assert.equal((await h['activity:unapprove']({ name })).state, 'drafted');
+    const more = await h['activity:addPhotos']({ name });
+    assert.deepEqual([more.added, more.skipped, more.detail.photoCount, more.detail.photosPrepared], [2, [], 4, true]);
+
+    assert.deepEqual(await h['clipboard:write']({ text: '고친 제목' }), { ok: true });
+    assert.deepEqual(copied, ['고친 제목']);
+    await h['activity:openFolder']({ name, upload: true });
+    await h['activity:openFolder']({ name });
+    assert.deepEqual(opened, [path.join(fallback, name, 'upload'), path.join(fallback, name)]);
+
+    // 화면에서 온 값은 믿지 않는다
+    await assert.rejects(h['activity:get']({ name: '../' + name }), /활동을 찾을 수 없습니다/);
+    await assert.rejects(h['activity:saveDraft']({ name, title: '가'.repeat(201), body: 'x' }), /너무 깁니다/);
+    await assert.rejects(h['activity:saveMemo']({ name, text: 'x'.repeat(20001) }), /너무 깁니다/);
+    await assert.rejects(h['clipboard:write']({ text: 5 }), /쓸 수 없는 값/);
+    await assert.rejects(h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', detail: 'x' }), /같은 이름의 활동이 이미 있습니다/);
+    await assert.rejects(h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '다른 것', detail: 'x', photos: 'C:\\x.jpg' }), /쓸 수 없는 값/);
+  } finally {
+    await ai.close();
+    for (const [k, v] of [['ANTHROPIC_API_KEY', saved.key], ['ANTHROPIC_BASE_URL', saved.url]]) { if (v == null) delete process.env[k]; else process.env[k] = v; }
+  }
+});
+
+test('활동: 초안은 한 번에 하나만 만든다', async () => {
+  const { mockAnthropic } = require('./helpers');
+  let release; const gate = new Promise(r => { release = r; });
+  const ai = await mockAnthropic();
+  const saved = { key: process.env.ANTHROPIC_API_KEY, url: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-test'; process.env.ANTHROPIC_BASE_URL = ai.baseURL;
+  const activity = require('../lib/activity');
+  const real = activity.makeDraft;
+  activity.makeDraft = async (...a) => { await gate; return real(...a); };
+  try {
+    const { h } = await fresh({ defaultPhotoRoot: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hongbo-h-act2-')), '홍보사진') });
+    const made = await h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '체험', detail: '했다' });
+    const first = h['activity:draft']({ name: made.detail.name });
+    await assert.rejects(h['activity:draft']({ name: made.detail.name }), /초안을 만드는 중입니다/);
+    release();
+    assert.equal((await first).state, 'drafted');
+    assert.equal((await h['activity:draft']({ name: made.detail.name, note: '짧게' })).state, 'drafted');   // 끝난 뒤에는 다시 만들 수 있다
+  } finally {
+    activity.makeDraft = real; await ai.close();
+    for (const [k, v] of [['ANTHROPIC_API_KEY', saved.key], ['ANTHROPIC_BASE_URL', saved.url]]) { if (v == null) delete process.env[k]; else process.env[k] = v; }
+  }
+});

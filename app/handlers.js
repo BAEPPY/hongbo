@@ -13,6 +13,8 @@ const ss = require('../lib/schoolsite');
 const scan = require('../lib/scan');
 const browser = require('../lib/browser');
 const { createSession } = require('../lib/http');
+const activity = require('../lib/activity');
+const folders = require('../lib/folders');
 const { createScheduler } = require('./scheduler');
 
 const text = (max = 200) => v => { if (typeof v !== 'string' || v.length > max) throw new Error('쓸 수 없는 값입니다.'); return v.trim(); };
@@ -58,11 +60,25 @@ function checkSchool(p) {
 }
 const pad = n => String(n).padStart(2, '0');
 
+/** 화면에서 온 글자: 문자열이어야 하고 너무 길면 안 된다 */
+function str(v, max, what) {
+  if (v == null) return '';
+  if (typeof v !== 'string') throw new Error('쓸 수 없는 값입니다.');
+  if (v.length > max) throw new Error(`${what}이(가) 너무 깁니다 (${max.toLocaleString('ko-KR')}자까지).`);
+  return v;
+}
+function paths(v) {
+  if (v == null) return [];
+  if (!Array.isArray(v) || v.length > 200 || v.some(p => typeof p !== 'string' || p.length > 1000)) throw new Error('쓸 수 없는 값입니다.');
+  return v;
+}
+
 function createHandlers(deps = {}) {
   const emit = deps.emit || (() => {});
   const makeCheck = deps.createCheck || (cfg => require('../lib/check').createCheck(cfg));
   let check = null;
   let last = null;
+  let drafting = false;                                       // 초안은 한 번에 하나만 만든다
   // 사이트에 보내는 일은 한 줄로 세워 하나씩 한다 (수집과 "한 번 읽기"가 겹치지 않게)
   let queue = Promise.resolve();
   const inLine = fn => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
@@ -222,6 +238,53 @@ function createHandlers(deps = {}) {
 
     'archive:list': async (q = {}) => archive.list(Object.assign({}, q, { limit: Math.min(Number(q && q.limit) || 100, 500) })),
     'archive:get': async ({ key } = {}) => archive.get(String(key || '')),
+
+    /* ── 활동: 새 활동 → 초안 → 고치기 → 승인 → 복사 ── */
+    'activities:list': async () => folders.listActivities(config.load()).map(a => ({ name: a.name, date: a.date, target: a.target, activity: a.activity,
+      state: a.state, photoCount: a.photoCount, hasMemo: a.hasMemo, title: a.draft ? a.draft.title : null })),
+    'activity:pickPhotos': async () => ({ paths: deps.pickFiles ? await deps.pickFiles() : [] }),
+    'activity:create': async (p = {}) => {
+      const input = { date: str(p.date, 10, '날짜'), target: str(p.target, 40, '대상'), activity: str(p.activity, 80, '활동명'), detail: str(p.detail, 20000, '내용'), photos: paths(p.photos) };
+      activity.safeFolderName(input);                           // 사진 폴더를 만들기 전에 날짜·활동명부터 확인
+      const root = activity.ensurePhotoRoot(config.load(), deps.defaultPhotoRoot || require('path').join(config.home(), '홍보사진'));
+      const made = activity.create(root.cfg, input);
+      return { detail: activity.detail(root.cfg, made.name), skipped: made.skipped, photoRootCreated: root.created ? root.cfg.photoRoot : null };
+    },
+    'activity:get': async ({ name } = {}) => activity.detail(config.load(), name),
+    'activity:saveMemo': async ({ name, text } = {}) => activity.saveMemo(config.load(), name, str(text, 20000, '메모')),
+    'activity:addPhotos': async ({ name } = {}) => {
+      const cfg = config.load();
+      activity.dirOf(cfg, name);
+      const picked = deps.pickFiles ? await deps.pickFiles() : [];
+      const r = activity.addPhotos(cfg, name, picked);
+      const detail = r.added ? await activity.preparePhotos(cfg, name, {}) : activity.detail(cfg, name);
+      return { detail, added: r.added, skipped: r.skipped };
+    },
+    'activity:draft': async ({ name, note, rank } = {}) => {
+      if (drafting) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
+      drafting = true;
+      try { return await activity.makeDraft(config.load(), name, { note: str(note, 500, '고칠 점'), rank: rank === true }); }
+      finally { drafting = false; }
+    },
+    'activity:saveDraft': async ({ name, title, body } = {}) => activity.saveDraft(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문') }),
+    'activity:approve': async ({ name, title, body, photos, descs } = {}) => {
+      if (!Array.isArray(photos) || photos.length > 99) throw new Error('쓸 수 없는 값입니다.');
+      const d = {};
+      for (const [k, v] of Object.entries(descs && typeof descs === 'object' ? descs : {})) d[k] = str(v, 100, '사진 설명');
+      return activity.approve(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문'), photos, descs: d });
+    },
+    'activity:unapprove': async ({ name } = {}) => activity.unapprove(config.load(), name),
+    'activity:thumb': async ({ name, index } = {}) => activity.thumb(config.load(), name, index),
+    'activity:openFolder': async ({ name, upload } = {}) => {
+      const dir = activity.dirOf(config.load(), name);
+      if (deps.openPath) await deps.openPath(upload ? require('path').join(dir, 'upload') : dir);
+      return { ok: true };
+    },
+    'clipboard:write': async ({ text } = {}) => {
+      if (typeof text !== 'string') throw new Error('쓸 수 없는 값입니다.');
+      if (deps.copyText) deps.copyText(str(text, 200000, '복사할 글'));
+      return { ok: true };
+    },
 
     'check:start': async ({ board } = {}) => { config.ownBoard(config.load(), board); return ensureCheck().start(board); },
     'check:poll': async () => (check ? check.poll() : { loginState: 'unknown', certDialogSeen: false }),

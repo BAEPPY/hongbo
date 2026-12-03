@@ -4,7 +4,7 @@
  * 창 하나를 띄우고, 화면이 부르는 일(app/handlers.js)을 이어 줍니다.
  *   electron . --smoke   창을 띄워 통로가 통하는지만 확인하고 끝냅니다(시험·설치 파일 점검용).
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { createHandlers } = require('./handlers');
@@ -37,6 +37,13 @@ async function start() {
       const r = await dialog.showOpenDialog(win, { title: '사진 폴더 고르기', properties: ['openDirectory'] });
       return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
     },
+    pickFiles: async () => {
+      const r = await dialog.showOpenDialog(win, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진 (jpg, png, webp)', extensions: ['jpg', 'jpeg', 'png', 'webp'] }, { name: '모든 파일', extensions: ['*'] }] });
+      return r.canceled ? [] : r.filePaths;
+    },
+    openPath: async p => { const err = await shell.openPath(p); if (err) throw new Error('폴더를 열지 못했습니다: ' + err); },
+    copyText: text => clipboard.writeText(text),
+    defaultPhotoRoot: path.join(app.getPath('documents'), '홍보사진'),
     saveFile: async (name, text) => {
       const r = await dialog.showSaveDialog(win, { title: '진단 보고서 저장', defaultPath: path.join(app.getPath('desktop'), name), filters: [{ name: '텍스트 파일', extensions: ['txt'] }] });
       if (r.canceled || !r.filePath) return null;
