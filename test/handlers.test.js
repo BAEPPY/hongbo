@@ -379,6 +379,10 @@ test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사
     assert.deepEqual(sp.photos.map(p => [p.picked, p.desc]), [[false, '감귤 따기 체험 사진 1'], [true, '귤을 따는 모습']]);
     await assert.rejects(h['activity:savePicks']({ name, photos: '2', descs: {} }), /쓸 수 없는 값/);
     await assert.rejects(h['activity:savePicks']({ name, photos: [2], descs: { 2: 5 } }), /쓸 수 없는 값/);
+    // 화면이 본 사진 묶음(photosAt)이 지금 것과 다르면 받지 않는다
+    await assert.rejects(h['activity:savePicks']({ name, photos: [1], descs: {}, photosAt: '2020-01-01T00:00:00.000Z' }), /사진이 바뀌었습니다/);
+    await assert.rejects(h['activity:approve']({ name, title: 'a', body: 'b', photos: [1], descs: {}, photosAt: 5 }), /쓸 수 없는 값/);
+    assert.deepEqual((await h['activity:savePicks']({ name, photos: [2], descs: { 2: '귤을 따는 모습' }, photosAt: sp.photosAt })).photos.map(p => p.picked), [false, true]);
     const sd = await h['activity:saveDraft']({ name, title: '고친 제목', body: d.draft.body });
     assert.equal(sd.draft.title, '고친 제목');
     assert.deepEqual(sd.photos.map(p => p.picked), [false, true]);
@@ -430,8 +434,20 @@ test('활동: 초안은 한 번에 하나만 만든다', async () => {
   const real = activity.makeDraft;
   activity.makeDraft = async (...a) => { await gate; return real(...a); };
   try {
-    const { h } = await fresh({ defaultPhotoRoot: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hongbo-h-act2-')), '홍보사진') });
+    let openDialog; const dialogOpen = new Promise(r => { openDialog = r; });
+    const asked = [];
+    const { h } = await fresh({ defaultPhotoRoot: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hongbo-h-act2-')), '홍보사진'),
+      pickFiles: async () => { await dialogOpen; return []; }, confirm: async m => { asked.push(m); return m.includes('예'); } });
     const made = await h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '체험', detail: '했다' });
+    // 물어보기: 주 프로세스의 창으로 묻고 참·거짓만 돌려준다
+    assert.deepEqual([await h['ui:confirm']({ message: '예라고 답할 물음' }), await h['ui:confirm']({ message: '아니오' }), asked.length], [true, false, 2]);
+    await assert.rejects(h['ui:confirm']({ message: 5 }), /쓸 수 없는 값/);
+    // 사진을 넣는(준비하는) 동안에는 그 활동의 초안을 만들지 않는다 — 같은 폴더에서 사진 준비가 둘 돌지 않게
+    const adding = h['activity:addPhotos']({ name: made.detail.name });
+    await assert.rejects(h['activity:draft']({ name: made.detail.name }), /사진을 준비하는 중입니다/);
+    await assert.rejects(h['activity:prepare']({ name: made.detail.name }), /사진을 준비하는 중입니다/);
+    openDialog();
+    assert.equal((await adding).added, 0);
     const first = h['activity:draft']({ name: made.detail.name });
     await assert.rejects(h['activity:draft']({ name: made.detail.name }), /초안을 만드는 중입니다/);
     // 만드는 동안에는 그 활동의 글·사진·승인을 바꾸지 못한다 (끝나면서 덮어쓰거나 승인이 말없이 풀리지 않게)

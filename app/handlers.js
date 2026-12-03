@@ -80,12 +80,21 @@ function createHandlers(deps = {}) {
   let last = null;
   let draftingName = null;                                    // 초안은 한 번에 하나만 만든다. 만드는 동안 그 활동은 잠근다
   const notWhileDrafting = name => { if (draftingName !== null && draftingName === String(name)) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 해 주세요.'); };
+  const preparing = new Set();                                // 사진을 넣거나 준비하는 중인 활동
+  /** 한 활동의 사진 준비는 한 번에 하나만. 초안을 만드는 중이거나 이미 준비 중이면 받지 않는다. */
+  const whilePreparing = async (name, fn) => {
+    notWhileDrafting(name);
+    const key = String(name);
+    if (preparing.has(key)) throw new Error('사진을 준비하는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
+    preparing.add(key);
+    try { return await fn(); } finally { preparing.delete(key); }
+  };
   const pickedPaths = new Set();                              // [사진 고르기] 창에서 사용자가 고른 경로. 이것만 복사한다
-  const choices = (photos, descs) => {
+  const choices = (photos, descs, photosAt) => {
     if (!Array.isArray(photos) || photos.length > 99 || (descs != null && typeof descs !== 'object')) throw new Error('쓸 수 없는 값입니다.');
     const d = {};
     for (const [k, v] of Object.entries(descs || {})) d[k] = str(v, 100, '사진 설명');
-    return { photos, descs: d };
+    return { photos, descs: d, photosAt: photosAt == null ? null : str(photosAt, 40, '사진 묶음') };
   };
   // 사이트에 보내는 일은 한 줄로 세워 하나씩 한다 (수집과 "한 번 읽기"가 겹치지 않게)
   let queue = Promise.resolve();
@@ -269,26 +278,27 @@ function createHandlers(deps = {}) {
     'activity:addPhotos': async ({ name } = {}) => {
       const cfg = config.load();
       activity.dirOf(cfg, name);
-      notWhileDrafting(name);
-      const picked = deps.pickFiles ? await deps.pickFiles() : [];
-      notWhileDrafting(name);                                   // 창이 떠 있는 사이에 초안 만들기가 시작됐을 수 있다
-      const r = activity.addPhotos(cfg, name, picked);
-      const detail = r.added ? await activity.preparePhotos(cfg, name, {}) : activity.detail(cfg, name);
-      return { detail, added: r.added, skipped: r.skipped };
+      return whilePreparing(name, async () => {
+        const picked = deps.pickFiles ? await deps.pickFiles() : [];
+        const r = activity.addPhotos(cfg, name, picked);
+        const detail = r.added ? await activity.preparePhotos(cfg, name, {}) : activity.detail(cfg, name);
+        return { detail, added: r.added, skipped: r.skipped };
+      });
     },
-    'activity:prepare': async ({ name } = {}) => { notWhileDrafting(name); return activity.preparePhotos(config.load(), name, {}); },   // 사진은 AI 로 보내지 않는다
+    'activity:prepare': async ({ name } = {}) => whilePreparing(name, () => activity.preparePhotos(config.load(), name, {})),   // 사진은 AI 로 보내지 않는다
     'activity:draft': async ({ name, note, rank } = {}) => {
       if (draftingName !== null) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
+      if (preparing.has(String(name))) throw new Error('사진을 준비하는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
       const clean = { note: str(note, 500, '고칠 점'), rank: rank === true };
       draftingName = String(name);
       try { return await activity.makeDraft(config.load(), name, clean); }
       finally { draftingName = null; }
     },
     'activity:saveDraft': async ({ name, title, body } = {}) => { notWhileDrafting(name); return activity.saveDraft(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문') }); },
-    'activity:savePicks': async ({ name, photos, descs } = {}) => { notWhileDrafting(name); return activity.savePicks(config.load(), name, choices(photos, descs)); },
-    'activity:approve': async ({ name, title, body, photos, descs } = {}) => {
+    'activity:savePicks': async ({ name, photos, descs, photosAt } = {}) => { notWhileDrafting(name); return activity.savePicks(config.load(), name, choices(photos, descs, photosAt)); },
+    'activity:approve': async ({ name, title, body, photos, descs, photosAt } = {}) => {
       notWhileDrafting(name);
-      return activity.approve(config.load(), name, Object.assign({ title: str(title, 200, '제목'), body: str(body, 20000, '본문') }, choices(photos, descs)));
+      return activity.approve(config.load(), name, Object.assign({ title: str(title, 200, '제목'), body: str(body, 20000, '본문') }, choices(photos, descs, photosAt)));
     },
     'activity:unapprove': async ({ name } = {}) => { notWhileDrafting(name); return activity.unapprove(config.load(), name); },
     'activity:thumb': async ({ name, index } = {}) => activity.thumb(config.load(), name, index),
@@ -298,6 +308,11 @@ function createHandlers(deps = {}) {
       const f = activity.postFolder(cfg, name);              // 승인했으면 승인한 사진만 모은 폴더
       if (deps.openPath) await deps.openPath(f.dir);
       return { ok: true, approvedOnly: f.approvedOnly, count: f.count };
+    },
+    // 화면이 묻는 예/아니오. 화면의 confirm() 은 Windows 에서 입력란이 먹통이 되는 일이 있어 주 프로세스의 창으로 묻는다
+    'ui:confirm': async ({ message } = {}) => {
+      if (typeof message !== 'string') throw new Error('쓸 수 없는 값입니다.');
+      return deps.confirm ? (await deps.confirm(str(message, 500, '물음'))) === true : true;
     },
     'clipboard:write': async ({ text } = {}) => {
       if (typeof text !== 'string') throw new Error('쓸 수 없는 값입니다.');

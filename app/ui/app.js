@@ -90,7 +90,7 @@
   /* ── 활동: 글 쓰는 화면 ───────────────────────────────── */
   const STATE_TEXT = { new: '새 활동', drafted: '초안 있음', approved: '승인됨', posted: '게시 완료' };
   // saved: 주 프로세스에 마지막으로 보낸 메모·제목·본문 (같은 것을 두 번 보내지 않게). busyName: 초안을 만드는 중인 활동
-  const act = { name: null, detail: null, newPhotos: [], busyName: null, saved: { memo: '', title: '', body: '' } };
+  const act = { name: null, detail: null, newPhotos: [], busyName: null, saved: { memo: '', title: '', body: '' }, cardsAt: null, sentPicks: null };
   const rtrim = s => String(s || '').replace(/\s+$/, '');
   const isApproved = d => d.state === 'approved' || d.state === 'posted';
 
@@ -101,13 +101,25 @@
     if (items && !items.length) list.appendChild(el('li', { class: 'muted', text: '아직 활동이 없습니다. [새 활동]을 눌러 시작하세요.' }));
     for (const a of items || []) {
       const li = el('li', { 'data-name': a.name, class: a.name === act.name ? 'on' : '', on: { click: () => openActivityDetail(a.name) } }, [
-        el('span', { class: 'grow' }, [el('span', { text: a.name }), a.title ? el('span', { class: 'title', text: a.title }) : null]),
-        el('span', { class: 'muted', text: `사진 ${a.photoCount}장` }),
+        el('span', { class: 'grow' }, [el('span', { text: a.name }), el('span', { class: 'title', text: a.title || '' })]),
+        el('span', { class: 'muted count', text: `사진 ${a.photoCount}장` }),
         el('span', { class: 'badge' + (a.state === 'approved' ? ' approved' : ''), text: STATE_TEXT[a.state] || a.state })
       ]);
       list.appendChild(li);
     }
   }
+  /** 목록에서 이 활동의 줄만 고친다. 목록을 통째로 다시 그리면 그 순간 누르고 있던 줄이 바뀌어 클릭이 사라진다. */
+  function updateListItem(d) {
+    const li = $$('#act-list li').find(x => x.dataset.name === d.name);
+    if (!li) return;
+    $('.title', li).textContent = d.draft ? d.draft.title : '';
+    $('.count', li).textContent = `사진 ${d.photoCount}장`;
+    const badge = $('.badge', li);
+    badge.textContent = STATE_TEXT[d.state] || d.state;
+    badge.className = 'badge' + (d.state === 'approved' ? ' approved' : '');
+  }
+  /** 화면이 묻는 예/아니오 (주 프로세스의 창으로 묻는다) */
+  async function ask(message) { return (await call('ui:confirm', { message })) === true; }
   function todayText() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function showNewActivity(on) {
     $('#act-new-box').hidden = !on;
@@ -141,9 +153,16 @@
     loadActivities();
   }
   async function openActivityDetail(name) {
-    await flushEdits();                                       // 쓰던 것을 저장하고 넘어간다
+    // 쓰던 것을 저장하고 넘어간다. 저장이 안 되면 그냥 넘어갈지 묻는다.
+    if (!(await flushEdits()) && !(await ask('쓰던 메모나 글을 저장하지 못했습니다. 저장하지 않고 넘어갈까요?'))) return;
     const d = await call('activity:get', { name });
     if (d) { showNewActivity(false); renderActivity(d, { fresh: true }); }
+  }
+  /** 지금 활동을 다시 읽어 그린다 (쓰던 메모·글은 그대로 둔다). 주 프로세스가 요청을 받지 않았을 때 화면을 실제 상태에 맞춘다. */
+  async function refreshActivity(name) {
+    const d = await call('activity:get', { name });
+    if (d && act.name === name) { renderActivity(d); updateListItem(d); }
+    return d;
   }
   /**
    * 활동 하나를 화면에 그린다.
@@ -166,7 +185,13 @@
     $('#act-body').value = keepText ? typed.body : (d.draft ? d.draft.body : '');
     if (!same) act.saved = { memo: d.memo.text, title: d.draft ? d.draft.title.trim() : '', body: d.draft ? d.draft.body.trim() : '' };
     else if (!keepText) { act.saved.title = d.draft ? d.draft.title.trim() : ''; act.saved.body = d.draft ? d.draft.body.trim() : ''; }
-    // 사진
+    renderCards(d);
+    applyStatus(d);
+  }
+  /** 사진 카드. cardsAt: 지금 화면의 카드가 어느 사진 묶음의 것인지 (체크·승인을 보낼 때 함께 보낸다) */
+  function renderCards(d) {
+    act.cardsAt = d.photosAt || null;
+    act.sentPicks = null;
     const box = clear($('#act-photos'));
     if (!d.photoCount) box.appendChild(el('p', { class: 'muted', text: '사진이 없습니다. [사진 더 넣기]로 넣어 주세요.' }));
     else if (!d.photosPrepared) box.appendChild(el('p', { class: 'muted', text: `사진 ${d.photoCount}장이 있습니다. [사진 준비]를 누르면 게시용 사본을 만들어 여기에 보여 줍니다(초안을 만들 때도 함께 만듭니다).` }));
@@ -182,11 +207,11 @@
       box.appendChild(card);
       call('activity:thumb', { name: d.name, index: p.index }).then(src => { if (src && act.name === d.name) img.src = src; });
     }
-    applyStatus(d);
   }
   /** 입력란을 건드리지 않고 상태 표시만 맞춘다 (자동 저장의 답이 왔을 때도 쓴다) */
   function applyStatus(d) {
     act.detail = d;
+    if ((d.photosAt || null) !== act.cardsAt) renderCards(d);   // 사진 묶음이 바뀌었으면 카드도 다시 그린다 (낡은 번호로 승인하지 않게)
     $('#act-state').textContent = STATE_TEXT[d.state] || d.state;
     $('#act-state').className = 'badge' + (d.state === 'approved' ? ' approved' : '');
     $('#act-missing').textContent = d.memo.missing.length ? `메모에 ${d.memo.missing.join('·')}을 적어 주세요.` : (d.draft && d.draft.stale ? '메모가 바뀌었습니다. [다시 만들기]를 누르면 바뀐 메모로 글을 새로 만듭니다.' : '');
@@ -214,7 +239,7 @@
     $('#act-save').disabled = !d.draft || locked;
     for (const id of ['#act-copy-title', '#act-copy-body']) $(id).disabled = !d.draft;
     for (const i of $$('#act-photos .card input')) i.disabled = locked;
-    for (const id of ['#act-add-photos', '#act-prepare']) $(id).disabled = locked;
+    for (const id of ['#act-add-photos', '#act-prepare']) $(id).disabled = locked || !!act.busyName;   // 다른 활동의 초안을 만드는 중에도 사진 준비는 하나씩
     for (const id of ['#act-approve', '#act-unapprove']) $(id).disabled = busy;
     $('#act-open-upload').disabled = !d.photosPrepared || !d.photos.length;
   }
@@ -231,7 +256,7 @@
       if (!d) { act.saved.memo = null; return false; }           // 못 보냈으면 다음에 다시 보낸다
       applyStatus(d);
       return true;
-    });
+    }).catch(() => false);
     return memoSaving;
   }
   function autosaveText() {
@@ -245,9 +270,9 @@
       const d = await call('activity:saveDraft', { name, title, body });
       if (act.name !== name) return !!d;
       if (!d) { act.saved.title = act.saved.body = null; return false; }
-      applyStatus(d); loadActivities();
+      applyStatus(d); updateListItem(d);
       return true;
-    });
+    }).catch(() => false);
     return textSaving;
   }
   function cardChoices() {
@@ -256,34 +281,56 @@
     for (const c of cards) descs[c.dataset.index] = $('input.desc', c).value;
     return { photos: cards.filter(c => $('input[type=checkbox]', c).checked).map(c => Number(c.dataset.index)), descs };
   }
+  function withCardsAt(p) { if (act.cardsAt) p.photosAt = act.cardsAt; return p; }
   function autosavePicks() {
-    const name = act.name, c = cardChoices();
-    if (!name || !act.detail || isApproved(act.detail)) return picksSaving;
+    const name = act.name;
+    if (!name || !act.detail || isApproved(act.detail) || !$$('#act-photos .card').length) return picksSaving;
+    const c = cardChoices(), key = JSON.stringify(c);
+    if (key === act.sentPicks) return picksSaving;
+    act.sentPicks = key;
     picksSaving = picksSaving.then(async () => {
-      const d = await call('activity:savePicks', Object.assign({ name }, c));
-      if (d && act.name === name) applyStatus(d);
+      const d = await call('activity:savePicks', withCardsAt(Object.assign({ name }, c)));
+      if (act.name !== name) return !!d;
+      if (d) applyStatus(d); else await refreshActivity(name);   // 받지 않았으면(사진이 바뀌었으면) 실제 상태로 다시 그린다
       return !!d;
-    });
+    }).catch(() => false);
     return picksSaving;
   }
-  async function flushEdits() { await autosaveMemo(); await autosaveText(); await picksSaving; }
+  /** 쓰던 것을 모두 보낸다. 하나라도 저장하지 못했으면 false */
+  async function flushEdits() {
+    const memo = await autosaveMemo(), text = await autosaveText();
+    await picksSaving;
+    return memo && text;
+  }
+  // 칸을 벗어나지 않아도 입력이 멈추면 저장한다 (창을 닫을 때 쓰던 글이 사라지지 않게)
+  let typingTimer = null;
+  function saveSoon() {
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => { autosaveMemo(); autosaveText(); autosavePicks(); }, 1500);
+  }
 
   async function makeDraft() {
     if (act.busyName || !act.name || !act.detail) return;
     const name = act.name, d0 = act.detail;
     const note = $('#act-note').value.trim();
     const edited = !!d0.draft && (!!d0.draft.editedAt || $('#act-title').value.trim() !== d0.draft.title.trim() || $('#act-body').value.trim() !== d0.draft.body.trim());
-    if (edited && !note && !window.confirm('지금 글을 지우고 메모로 새로 만듭니다. 직접 고친 내용은 사라집니다. 계속할까요?\n\n(고친 글을 살려서 다듬으려면 [취소]를 누르고, "고칠 점"을 적은 뒤 다시 눌러 주세요.)')) return;
-    act.busyName = name;
+    act.busyName = name;                                      // 묻는 동안에도 잠가 둔다 (두 번 눌리지 않게)
     applyLocks();
-    $('#act-busy').textContent = '초안을 만드는 중입니다. 20초쯤 걸립니다.';
-    let d = null;
-    // 쓰던 메모를 먼저 저장한다. 고칠 점이 있으면 지금 글(직접 고친 것 포함)을 고치는 것이므로 글도 먼저 저장한다.
-    if (await autosaveMemo() && (!note || await autosaveText())) d = await call('activity:draft', { name, note, rank: $('#act-rank').checked });
-    act.busyName = null;
-    $('#act-busy').textContent = '';
-    if (d && act.name === name) { $('#act-note').value = ''; renderActivity(d, { newText: true }); loadActivities(); }
-    else applyLocks();
+    let d = null, tried = false;
+    try {
+      if (edited && !note && !(await ask('지금 글을 지우고 메모로 새로 만듭니다. 직접 고친 내용은 사라집니다. 계속할까요?\n\n(고친 글을 살려서 다듬으려면 [취소]를 누르고, "고칠 점"을 적은 뒤 다시 눌러 주세요.)'))) return;
+      $('#act-busy').textContent = '초안을 만드는 중입니다. 20초쯤 걸립니다.';
+      // 쓰던 메모를 먼저 저장한다. 고칠 점이 있으면 지금 글(직접 고친 것 포함)을 고치는 것이므로 글도 먼저 저장한다.
+      if (await autosaveMemo() && (!note || await autosaveText())) { tried = true; d = await call('activity:draft', { name, note, rank: $('#act-rank').checked }); }
+    } finally {
+      act.busyName = null;
+      $('#act-busy').textContent = '';
+      applyLocks();
+    }
+    if (d) updateListItem(d);
+    if (act.name !== name) return;                            // 만드는 사이에 다른 활동을 열었다
+    if (d) { $('#act-note').value = ''; renderActivity(d, { newText: true }); }
+    else if (tried) await refreshActivity(name);              // 글은 못 만들었어도 사진 준비는 바뀌었을 수 있다
   }
   async function saveMemo() {
     if (await autosaveMemo()) toast('메모를 저장했습니다.');
@@ -297,13 +344,15 @@
     if (!c.photos.length) { toast('올릴 사진을 한 장 이상 골라 주세요.', true); return; }
     await picksSaving;
     const title = $('#act-title').value, body = $('#act-body').value;
-    const d = await call('activity:approve', { name, title, body, photos: c.photos, descs: c.descs });
-    if (d && act.name === name) { act.saved.title = title.trim(); act.saved.body = body.trim(); renderActivity(d); loadActivities(); toast('승인했습니다. 글과 사진을 잠갔습니다.'); }
+    const d = await call('activity:approve', withCardsAt({ name, title, body, photos: c.photos, descs: c.descs }));
+    if (act.name !== name) return;
+    if (d) { act.saved.title = title.trim(); act.saved.body = body.trim(); renderActivity(d); updateListItem(d); toast('승인했습니다. 글과 사진을 잠갔습니다.'); }
+    else await refreshActivity(name);
   }
   async function unapproveActivity() {
     const name = act.name;
     const d = await call('activity:unapprove', { name });
-    if (d && act.name === name) { renderActivity(d); loadActivities(); }
+    if (d && act.name === name) { renderActivity(d); updateListItem(d); }
   }
   async function copyText(text, what) {
     if (await call('clipboard:write', { text })) toast(`${what}을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V 를 누르세요.`);
@@ -314,19 +363,25 @@
     if (r.approvedOnly) toast(`승인한 사진 ${r.count}장만 모은 폴더를 열었습니다.`);
     else toast(`아직 승인 전이라 게시용 사진 ${r.count}장이 모두 든 폴더를 열었습니다(뺀 사진도 들어 있습니다). 승인하면 고른 사진만 모아 드립니다.`, true);
   }
+  /** 사진을 넣거나 준비하는 동안 잠근다 */
+  async function whileBusy(name, text, fn) {
+    if (act.busyName) return null;
+    act.busyName = name; $('#act-busy').textContent = text; applyLocks();
+    try { return await fn(); }
+    finally { act.busyName = null; $('#act-busy').textContent = ''; applyLocks(); }
+  }
   async function addPhotos() {
     const name = act.name;
     await flushEdits();
-    const r = await call('activity:addPhotos', { name });
+    const r = await whileBusy(name, '사진을 넣는 중입니다…', () => call('activity:addPhotos', { name }));
     if (!r || act.name !== name) return;
-    renderActivity(r.detail); loadActivities();
-    if (r.added || r.skipped.length) toast(`사진 ${r.added}장을 넣었습니다.` + (r.skipped.length ? ` 쓸 수 없는 파일 ${r.skipped.length}개는 건너뛰었습니다(jpg·png 만 됩니다): ${r.skipped.join(', ')}` : '') + (r.added ? ' 올릴 사진을 다시 확인해 주세요.' : ''), !!r.skipped.length);
+    renderActivity(r.detail); updateListItem(r.detail);
+    if (r.added || r.skipped.length) toast(`사진 ${r.added}장을 넣었습니다.` + (r.skipped.length ? ` 쓸 수 없는 파일 ${r.skipped.length}개는 건너뛰었습니다(jpg·png 만 됩니다): ${r.skipped.join(', ')}` : '') + (r.added ? ' 승인이 풀렸습니다. 올릴 사진을 다시 확인해 주세요(새로 넣은 사진은 체크해야 올라갑니다).' : ''), !!r.skipped.length);
   }
   async function prepareNow() {
     const name = act.name;
-    $('#act-prepare').disabled = true;
-    const d = await call('activity:prepare', { name });
-    if (d && act.name === name) renderActivity(d); else applyLocks();
+    const d = await whileBusy(name, '사진을 준비하는 중입니다…', () => call('activity:prepare', { name }));
+    if (d && act.name === name) renderActivity(d);
   }
 
   /* ── 보관함 ───────────────────────────────────────────── */
@@ -596,6 +651,8 @@
     $('#act-title').addEventListener('change', () => { autosaveText(); });
     $('#act-body').addEventListener('change', () => { autosaveText(); });
     $('#act-photos').addEventListener('change', e => { if (e.target.closest && e.target.closest('.card')) autosavePicks(); });
+    for (const id of ['#act-memo', '#act-title', '#act-body', '#act-photos']) $(id).addEventListener('input', saveSoon);
+    window.addEventListener('beforeunload', () => { autosaveMemo(); autosaveText(); autosavePicks(); });   // 창을 닫을 때 쓰던 것을 보낸다
     $('#arc-school').addEventListener('change', () => { fillBoardSelect(); loadArchive(); });
     $('#arc-board').addEventListener('change', loadArchive);
     $('#arc-more').addEventListener('click', readMore);

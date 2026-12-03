@@ -227,7 +227,8 @@ test('사진을 더 넣으면 다시 준비해야 하고 승인이 풀린다. �
   assert.deepEqual([d.photoCount, d.photosPrepared, d.state, d.approved], [3, false, 'drafted', null]);
   const p = await activity.preparePhotos(cfg, NAME, {});
   assert.deepEqual([p.photosPrepared, p.photos.length], [true, 3]);
-  assert.deepEqual(p.photos.map(x => [x.picked, x.desc]), [[true, '감귤 따기 체험 사진 1'], [true, '감귤 따기 체험 사진 2'], [true, '감귤 따기 체험 사진 3']]);   // 번호가 바뀌므로 고른 것·설명은 처음부터
+  // 번호는 바뀌어도 체크는 사진(파일 이름)을 따라간다: 전에 고른 IMG_1.jpg 만 체크, 뺀 IMG_2.jpg 는 빠진 채, 새로 넣은 사진은 체크하지 않은 채
+  assert.deepEqual(p.photos.map(x => [x.name, x.picked]), [['IMG_1 (2).jpg', false], ['IMG_1.jpg', true], ['IMG_2.jpg', false]]);
 });
 
 test('올릴 사진 폴더: 승인한 사진만 모으고, 승인이 바뀌거나 풀리면 그 자리에서 맞춘다', () => {
@@ -271,7 +272,9 @@ test('사진이 바뀌어 번호가 달라지면 승인을 푼다 (승인한 번
   await sharp({ create: { width: 400, height: 300, channels: 3, background: '#aa0000' } }).jpeg().toFile(path.join(dir, 'AAA 손으로 넣은 사진.jpg'));
   const p = await activity.preparePhotos(cfg, NAME, {});
   assert.deepEqual([p.state, p.approved, p.photos.length], ['drafted', null, 4]);
-  assert.equal(p.photos[1].desc, '감귤 따기 체험 사진 2');                              // 번호가 밀렸으니 적어 둔 설명도 지운다
+  // 승인은 풀리지만, 고른 사진과 적어 둔 설명은 번호가 밀려도 그 사진을 따라간다. 손으로 넣은 사진은 체크하지 않은 채로 온다
+  assert.deepEqual(p.photos.map(x => [x.index, x.name, x.picked, x.desc]), [[1, 'AAA 손으로 넣은 사진.jpg', false, '감귤 따기 체험 사진 1'], [2, 'IMG_1 (2).jpg', false, '감귤 따기 체험 사진 2'],
+    [3, 'IMG_1.jpg', true, '둘째'], [4, 'IMG_2.jpg', true, '감귤 따기 체험 사진 4']]);
   assert.equal(fs.existsSync(path.join(dir, '올릴 사진')), false);
   // 사진이 그대로면(AI 판정만 다시 할 때) 승인을 건드리지 않는다
   activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [1] });
@@ -279,6 +282,42 @@ test('사진이 바뀌어 번호가 달라지면 승인을 푼다 (승인한 번
   activity.unapprove(cfg, NAME);
   fs.unlinkSync(path.join(dir, 'AAA 손으로 넣은 사진.jpg'));
   await activity.preparePhotos(cfg, NAME, {});
+});
+
+test('명령줄이나 확인 창에서 한 승인도 풀리면 고른 사진·설명이 남는다', () => {
+  const dir = path.join(photoRoot, NAME);
+  for (const k of ['picks', 'descs']) folders.clearState(dir, k);
+  require('../lib/post').approve(dir, cfg, { photos: ['2'], descs: { 2: '명령줄에서 적은 설명' } });      // hongbo approve 가 하는 일
+  const u = activity.unapprove(cfg, NAME);
+  assert.deepEqual(u.photos.map(p => [p.picked, p.desc]), [[false, '감귤 따기 체험 사진 1'], [true, '명령줄에서 적은 설명'], [false, '감귤 따기 체험 사진 3']]);
+});
+
+test('화면이 본 사진과 지금 사진이 다르면 승인·체크를 받지 않는다 (번호가 다른 사진을 가리키지 않게)', async () => {
+  const dir = path.join(photoRoot, NAME);
+  const d = activity.detail(cfg, NAME);
+  assert.equal(d.photosAt, folders.state(dir, 'photos').preparedAt);
+  const sel = { title: d.draft.title, body: d.draft.body, photos: [2], descs: {} };
+  assert.throws(() => activity.approve(cfg, NAME, Object.assign({ photosAt: '2020-01-01T00:00:00.000Z' }, sel)), /사진이 바뀌었습니다/);
+  assert.throws(() => activity.savePicks(cfg, NAME, { photos: [2], descs: {}, photosAt: '2020-01-01T00:00:00.000Z' }), /사진이 바뀌었습니다/);
+  assert.equal(activity.detail(cfg, NAME).state, 'drafted');
+  // 폴더에 사진을 손으로 넣어 준비가 낡았을 때도 받지 않는다
+  await sharp({ create: { width: 400, height: 300, channels: 3, background: '#00aa00' } }).jpeg().toFile(path.join(dir, 'AAA 손으로.jpg'));
+  assert.equal(activity.detail(cfg, NAME).photosPrepared, false);
+  assert.equal(activity.detail(cfg, NAME).photosAt, null);
+  assert.throws(() => activity.approve(cfg, NAME, sel), /사진이 바뀌었습니다.*사진 준비/);
+  assert.throws(() => activity.savePicks(cfg, NAME, { photos: [2], descs: {} }), /사진이 바뀌었습니다/);
+  fs.unlinkSync(path.join(dir, 'AAA 손으로.jpg'));
+  const now = activity.detail(cfg, NAME);
+  assert.equal(activity.approve(cfg, NAME, Object.assign({ photosAt: now.photosAt }, sel)).state, 'approved');
+  activity.unapprove(cfg, NAME);
+});
+
+test('탐색기에서 폴더 이름을 바꾸면 새 활동 때 적어 둔 이름 대신 바뀐 폴더 이름을 따른다', () => {
+  const r = activity.create(cfg, { date: '2026-12-04', target: '', activity: '기부 캠페인 둘째 날', detail: 'x' });
+  assert.equal(activity.detail(cfg, r.name).activity, '기부 캠페인 둘째 날');
+  fs.renameSync(path.join(photoRoot, r.name), path.join(photoRoot, '2026-12-04 5학년 나눔 장터'));
+  const d = activity.detail(cfg, '2026-12-04 5학년 나눔 장터');
+  assert.deepEqual([d.target, d.activity], ['5학년', '나눔 장터']);
 });
 
 test('사진은 "AI 로 얼굴이 크게 나온 사진 표시"를 켰을 때만 AI 회사로 간다', async () => {

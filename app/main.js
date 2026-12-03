@@ -41,6 +41,10 @@ async function start() {
       const r = await dialog.showOpenDialog(win, { title: '사진 고르기', properties: ['openFile', 'multiSelections'], filters: [{ name: '사진 (jpg, png, webp)', extensions: ['jpg', 'jpeg', 'png', 'webp'] }, { name: '모든 파일', extensions: ['*'] }] });
       return r.canceled ? [] : r.filePaths;
     },
+    confirm: async message => {
+      const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['계속', '취소'], defaultId: 1, cancelId: 1, noLink: true, title: '홍보 도우미', message });
+      return r.response === 0;
+    },
     openPath: async p => { const err = await shell.openPath(p); if (err) throw new Error('폴더를 열지 못했습니다: ' + err); },
     copyText: text => clipboard.writeText(text),
     defaultPhotoRoot: path.join(app.getPath('documents'), '홍보사진'),
