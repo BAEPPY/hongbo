@@ -26,6 +26,14 @@ const POSTS = [
   { key: 'halla-e/114347/2', sysId: 'halla-e', bbsId: '114347', nttSn: '2', school: '한라초등학교', board: '공지사항', title: '<img src=x onerror=window.__x=1> 꺾쇠가 든 제목', date: '2026-11-25', hasBody: true, pinned: false },
   { key: 'halla-e/114350/1', sysId: 'halla-e', bbsId: '114350', nttSn: '1', school: '한라초등학교', board: '학교소식', title: '한라초 3학년, 감귤 따기 체험 실시', date: '2026-11-24', hasBody: false, pinned: false }
 ];
+const ACT = '2026-11-28 3학년 감귤 따기 체험';
+const DETAIL = { name: ACT, date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', state: 'drafted', photoCount: 2,
+  memo: { text: '대상: 3학년\n내용: 감귤을 땄다', missing: [] },
+  draft: { title: '한라초 3학년, 감귤 따기 체험 실시', body: '첫 문단 <b>굵게</b>\n\n□ 둘째 문단', createdAt: '2026-12-03T01:00:00.000Z', editedAt: null, usageText: '입력 1,000 · 출력 400 토큰 · 약 $0.012 · Claude Sonnet 5', truncated: false, warnings: [], stale: false },
+  photos: [{ index: 1, name: 'IMG_1.jpg', picked: true, desc: '감귤 따기 체험 사진 1', faceCloseup: false, blurry: false, caption: '' }, { index: 2, name: 'IMG_2.jpg', picked: false, desc: '감귤 따기 체험 사진 2', faceCloseup: true, blurry: false, caption: '' }],
+  photosPrepared: true, approved: null };
+const APPROVED = Object.assign({}, DETAIL, { state: 'approved', approved: { approvedAt: '2026-12-03T02:00:00.000Z', photos: [1, 2], photoDescs: ['감귤 따기 체험 사진 1', '귤을 따는 모습'] },
+  photos: [Object.assign({}, DETAIL.photos[0]), Object.assign({}, DETAIL.photos[1], { picked: true, desc: '귤을 따는 모습' })] });
 const ANSWERS = {
   'app:info': { version: '0.2.0', home: '/h', hasBrowserProfile: false },
   'config:get': CONFIG, 'config:set': CONFIG, 'config:setKey': { ok: true }, 'config:pickPhotoRoot': Object.assign({}, CONFIG, { photoRoot: 'C:\\사진' }),
@@ -45,6 +53,14 @@ const ANSWERS = {
   'backfill:status': { running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } },
   'backfill:start': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
   'backfill:stop': Object.assign({ running: false, stopped: false, error: null, board: null, page: 0, totalPages: null, saved: 0, bodies: 0, errors: 0, news: { done: false, nextPage: 1 }, notice: { done: false, nextPage: 1 } }, { running: true, board: 'news' }),
+  'activities:list': [{ name: ACT, date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', state: 'drafted', photoCount: 2, hasMemo: true, title: '<img src=x onerror=window.__y=1> 제목' },
+    { name: '2026-11-20 학부모 연수', date: '2026-11-20', target: '학부모', activity: '연수', state: 'new', photoCount: 0, hasMemo: true, title: null }],
+  'activity:get': DETAIL, 'activity:saveMemo': Object.assign({}, DETAIL, { draft: Object.assign({}, DETAIL.draft, { stale: true }) }),
+  'activity:draft': Object.assign({}, DETAIL, { draft: Object.assign({}, DETAIL.draft, { title: '다시 만든 제목' }) }),
+  'activity:saveDraft': DETAIL, 'activity:approve': APPROVED, 'activity:unapprove': DETAIL, 'activity:thumb': 'data:image/jpeg;base64,/9j/AA==',
+  'activity:pickPhotos': { paths: ['C:\\a\\1.jpg', 'C:\\a\\2.jpg'] },
+  'activity:create': { detail: Object.assign({}, DETAIL, { state: 'new', draft: null }), skipped: ['IMG_9.HEIC'], photoRootCreated: 'C:\\Users\\x\\Documents\\홍보사진' },
+  'activity:addPhotos': { detail: DETAIL, added: 1, skipped: [] }, 'activity:openFolder': { ok: true }, 'clipboard:write': { ok: true },
   'check:start': { ok: true }, 'check:poll': { loginState: 'in', certDialogSeen: false }, 'check:capture': { ok: true, loginState: 'in', writeFormFound: true }, 'check:save': 'C:\\보고서.txt', 'check:stop': { ok: true }
 };
 
@@ -60,6 +76,7 @@ async function open(overrides) {
       call: async (name, payload) => {
         window.__calls.push([name, payload === undefined ? null : payload]);
         if (name === 'scan:run') { await new Promise(r => setTimeout(r, 200)); return answers['scan:last']; }
+        if (name === 'activity:draft') await new Promise(r => setTimeout(r, 200));
         if (name === 'school:setOwn' && payload && payload.boards) return Object.assign({ changed: true }, JSON.parse(JSON.stringify(answers['config:get'])));
         if (answers[name] && answers[name].__error) throw new Error(answers[name].__error);
         return name in answers ? JSON.parse(JSON.stringify(answers[name])) : null;
@@ -86,7 +103,6 @@ test('메뉴를 누르면 화면이 바뀐다', { skip }, async () => {
     assert.equal(await page.locator('main > section:visible').count(), 1, v);
     assert.equal(await page.getAttribute(`[data-view=${v}]`, 'aria-current'), 'page');
   }
-  assert.ok((await page.textContent('#view-activities')).includes('2단계'));
   assert.ok((await page.textContent('#app-version')).includes('0.2.0'));
   assert.deepEqual(errors, []);
 });
@@ -292,4 +308,146 @@ test('요청이 실패하면 화면이 멈추지 않고 알려 준다', { skip }
   await page.click('[data-view=today]');
   assert.equal(await page.isVisible('#view-today'), true);
   assert.deepEqual(errors, []);
+});
+
+/* ── 활동: 글 쓰는 화면 ─────────────────────────────────────────────── */
+
+async function openActivity(overrides) {
+  const errors = await open(overrides);
+  await page.click('[data-view=activities]');
+  await page.waitForSelector('#act-list li');
+  await page.locator('#act-list li').first().click();
+  await page.waitForSelector('#act-detail:visible');
+  await page.waitForFunction(() => document.querySelectorAll('#act-photos img[src^="data:image/jpeg"]').length === 2 || document.querySelectorAll('#act-photos .card').length === 0);
+  return errors;
+}
+
+test('활동: 목록에 상태가 보이고, 받은 글자를 HTML 로 해석하지 않는다', { skip }, async () => {
+  const errors = await open();
+  await page.click('[data-view=activities]');
+  await page.waitForSelector('#act-list li');
+  assert.equal(await page.locator('#act-list li').count(), 2);
+  const text = await page.textContent('#act-list');
+  for (const s of ['감귤 따기 체험', '초안 있음', '새 활동', '사진 2장', '<img src=x onerror=window.__y=1> 제목']) assert.ok(text.includes(s), s);
+  assert.equal(await page.evaluate(() => window.__y), undefined);
+  assert.equal(await page.isVisible('#act-detail'), false);
+  assert.deepEqual(errors, []);
+});
+
+test('활동: 새 활동 만들기', { skip }, async () => {
+  await open();
+  await page.click('[data-view=activities]');
+  assert.equal(await page.isVisible('#act-new-box'), false);
+  await page.click('#act-new');
+  await page.waitForSelector('#act-new-box:visible');
+  const today = await page.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+  assert.equal(await page.inputValue('#new-date'), today);
+  await page.click('#new-create');                                               // 활동명 없이 누르면 보내지 않는다
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('활동명'));
+  assert.equal((await calls('activity:create')).length, 0);
+  await page.fill('#new-date', '2026-11-28'); await page.fill('#new-target', '3학년'); await page.fill('#new-activity', '감귤 따기 체험'); await page.fill('#new-detail', '감귤을 땄다\n즐거웠다');
+  await page.click('#new-pick');
+  await page.waitForFunction(() => document.querySelector('#new-photos').textContent.includes('2장'));
+  await page.click('#new-create');
+  await page.waitForSelector('#act-detail:visible');
+  assert.deepEqual(await calls('activity:create'), [{ date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', detail: '감귤을 땄다\n즐거웠다', photos: ['C:\\a\\1.jpg', 'C:\\a\\2.jpg'] }]);
+  const toast = await page.textContent('#toast');
+  assert.ok(toast.includes('홍보사진') && toast.includes('IMG_9.HEIC'), toast);
+  assert.equal(await page.isVisible('#act-new-box'), false);
+  assert.equal((await page.textContent('#act-name')).trim(), ACT);
+  assert.equal((await page.textContent('#act-draft')).trim(), '초안 만들기');
+});
+
+test('활동 열기: 메모, 초안, 사진 카드', { skip }, async () => {
+  const errors = await openActivity();
+  assert.deepEqual(await calls('activity:get'), [{ name: ACT }]);
+  assert.equal(await page.inputValue('#act-memo'), '대상: 3학년\n내용: 감귤을 땄다');
+  assert.equal(await page.inputValue('#act-title'), '한라초 3학년, 감귤 따기 체험 실시');
+  assert.equal(await page.inputValue('#act-body'), '첫 문단 <b>굵게</b>\n\n□ 둘째 문단');
+  assert.ok((await page.textContent('#act-usage')).includes('약 $0.012'));
+  assert.ok((await page.textContent('#act-state')).includes('초안 있음'));
+  assert.equal((await page.textContent('#act-draft')).trim(), '다시 만들기');
+  assert.equal(await page.locator('#act-photos .card').count(), 2);
+  assert.deepEqual(await page.locator('#act-photos .card input[type=checkbox]').evaluateAll(els => els.map(e => e.checked)), [true, false]);
+  assert.deepEqual(await page.locator('#act-photos .card input.desc').evaluateAll(els => els.map(e => e.value)), ['감귤 따기 체험 사진 1', '감귤 따기 체험 사진 2']);
+  assert.ok((await page.locator('#act-photos .card').nth(1).textContent()).includes('얼굴 크게 나옴'));
+  assert.deepEqual(await calls('activity:thumb'), [{ name: ACT, index: 1 }, { name: ACT, index: 2 }]);
+  assert.ok((await page.textContent('#act-post-note')).includes('다음 판'));
+  assert.equal(await page.isVisible('#act-unapprove'), false);
+  assert.equal(await page.locator('#act-detail b').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('초안 만들기: 도는 동안 잠기고, 끝나면 글이 바뀐다', { skip }, async () => {
+  await openActivity();
+  await page.fill('#act-note', '둘째 문단을 짧게');
+  await page.click('#act-draft');
+  assert.equal(await page.isDisabled('#act-draft'), true);
+  assert.ok((await page.textContent('#act-busy')).includes('초안을 만드는 중입니다'));
+  await page.waitForFunction(() => !document.querySelector('#act-draft').disabled);
+  assert.deepEqual(await calls('activity:draft'), [{ name: ACT, note: '둘째 문단을 짧게', rank: false }]);
+  assert.equal(await page.inputValue('#act-title'), '다시 만든 제목');
+  assert.equal((await page.textContent('#act-busy')).trim(), '');
+  assert.equal(await page.inputValue('#act-note'), '');
+  await page.check('#act-rank');
+  await page.click('#act-draft');
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'activity:draft').length === 2 && !document.querySelector('#act-draft').disabled);
+  assert.equal((await calls('activity:draft'))[1].rank, true);
+  assert.ok((await page.textContent('#view-activities')).includes('사진이 AI 회사로 전송됩니다'));
+});
+
+test('초안을 못 만들면 이유를 알리고 다시 누를 수 있다', { skip }, async () => {
+  await openActivity({ 'activity:draft': { __error: '[설정]에서 AI 키를 먼저 넣어 주세요.' } });
+  await page.click('#act-draft');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('AI 키를 먼저'));
+  assert.equal(await page.isDisabled('#act-draft'), false);
+  assert.equal(await page.inputValue('#act-title'), '한라초 3학년, 감귤 따기 체험 실시');   // 앞의 글은 그대로
+});
+
+test('승인: 고친 글, 체크한 사진, 사진 설명을 보낸다', { skip }, async () => {
+  await openActivity();
+  await page.fill('#act-title', '고친 제목');
+  await page.locator('#act-photos .card input[type=checkbox]').nth(1).check();
+  await page.locator('#act-photos .card input.desc').nth(1).fill('귤을 따는 모습');
+  await page.click('#act-approve');
+  await page.waitForSelector('#act-unapprove:visible');
+  assert.deepEqual(await calls('activity:approve'), [{ name: ACT, title: '고친 제목', body: '첫 문단 <b>굵게</b>\n\n□ 둘째 문단', photos: [1, 2], descs: { 1: '감귤 따기 체험 사진 1', 2: '귤을 따는 모습' } }]);
+  assert.ok((await page.textContent('#act-state')).includes('승인됨'));
+  assert.equal(await page.isVisible('#act-approve'), false);
+  await page.click('#act-unapprove');
+  await page.waitForSelector('#act-approve:visible');
+  assert.deepEqual(await calls('activity:unapprove'), [{ name: ACT }]);
+});
+
+test('복사, 폴더 열기, 사진 더 넣기, 글 저장', { skip }, async () => {
+  await openActivity();
+  await page.click('#act-copy-title');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('복사했습니다'));
+  await page.fill('#act-body', '고친 본문');
+  await page.click('#act-copy-body');
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'clipboard:write').length === 2);
+  assert.deepEqual(await calls('clipboard:write'), [{ text: '한라초 3학년, 감귤 따기 체험 실시' }, { text: '고친 본문' }]);
+  await page.click('#act-open-upload');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:openFolder'));
+  assert.deepEqual(await calls('activity:openFolder'), [{ name: ACT, upload: true }]);
+  await page.click('#act-add-photos');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('1장'));
+  assert.deepEqual(await calls('activity:addPhotos'), [{ name: ACT }]);
+  await page.fill('#act-title', '저장할 제목');
+  await page.click('#act-save');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveDraft'));
+  assert.deepEqual(await calls('activity:saveDraft'), [{ name: ACT, title: '저장할 제목', body: '고친 본문' }]);
+});
+
+test('메모: 빠진 항목을 알려 주고, 저장하면 초안이 낡았다고 알린다', { skip }, async () => {
+  await openActivity({ 'activity:get': Object.assign({}, DETAIL, { state: 'new', draft: null, photos: [], photosPrepared: false, photoCount: 0, memo: { text: '', missing: ['대상', '내용'] } }) });
+  assert.ok((await page.textContent('#act-missing')).includes('대상·내용'));
+  assert.equal((await page.textContent('#act-draft')).trim(), '초안 만들기');
+  assert.equal(await page.isVisible('#act-approve'), false);                      // 초안이 없으면 승인할 것이 없다
+  assert.ok((await page.textContent('#act-photos')).includes('사진이 없습니다'));
+  await page.fill('#act-memo', '대상: 3학년\n내용: 감귤을 땄다\n규모: 70명');
+  await page.click('#act-memo-save');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveMemo'));
+  assert.deepEqual(await calls('activity:saveMemo'), [{ name: ACT, text: '대상: 3학년\n내용: 감귤을 땄다\n규모: 70명' }]);
+  await page.waitForFunction(() => document.querySelector('#act-missing').textContent.includes('메모가 바뀌었습니다'));
 });

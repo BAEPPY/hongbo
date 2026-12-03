@@ -45,6 +45,7 @@
     state.view = view;
     for (const s of $$('main > section')) s.hidden = s.id !== 'view-' + view;
     for (const b of $$('#nav button[data-view]')) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    if (view === 'activities') loadActivities();
     if (view === 'archive') loadArchive();
     if (view === 'schools') { searchSchools(); renderFollow(); }
     if (view === 'settings') renderSettings();
@@ -84,6 +85,146 @@
     const r = await call('scan:run');
     if (r) state.last = r;
     state.scanning = false; renderToday();
+  }
+
+  /* ── 활동: 글 쓰는 화면 ───────────────────────────────── */
+  const STATE_TEXT = { new: '새 활동', drafted: '초안 있음', approved: '승인됨', posted: '게시 완료' };
+  const act = { name: null, detail: null, newPhotos: [], busy: false };
+
+  async function loadActivities() {
+    const items = await call('activities:list');
+    const list = clear($('#act-list'));
+    if (items && !items.length) list.appendChild(el('li', { class: 'muted', text: '아직 활동이 없습니다. [새 활동]을 눌러 시작하세요.' }));
+    for (const a of items || []) {
+      const li = el('li', { 'data-name': a.name, class: a.name === act.name ? 'on' : '', on: { click: () => openActivityDetail(a.name) } }, [
+        el('span', { class: 'grow' }, [el('span', { text: a.name }), a.title ? el('span', { class: 'title', text: a.title }) : null]),
+        el('span', { class: 'muted', text: `사진 ${a.photoCount}장` }),
+        el('span', { class: 'badge' + (a.state === 'approved' ? ' approved' : ''), text: STATE_TEXT[a.state] || a.state })
+      ]);
+      list.appendChild(li);
+    }
+  }
+  function todayText() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function showNewActivity(on) {
+    $('#act-new-box').hidden = !on;
+    if (!on) return;
+    $('#new-date').value = todayText();
+    for (const id of ['#new-target', '#new-activity', '#new-detail']) $(id).value = '';
+    act.newPhotos = [];
+    $('#new-photos').textContent = '사진 없음 (나중에 넣어도 됩니다)';
+    $('#new-activity').focus();
+  }
+  async function pickNewPhotos() {
+    const r = await call('activity:pickPhotos');
+    if (!r) return;
+    act.newPhotos = r.paths || [];
+    $('#new-photos').textContent = act.newPhotos.length ? `사진 ${act.newPhotos.length}장 고름` : '사진 없음 (나중에 넣어도 됩니다)';
+  }
+  async function createActivity() {
+    const p = { date: $('#new-date').value, target: $('#new-target').value.trim(), activity: $('#new-activity').value.trim(), detail: $('#new-detail').value.trim(), photos: act.newPhotos };
+    if (!p.activity) { toast('활동명을 적어 주세요.', true); return; }
+    if (!p.date) { toast('날짜를 골라 주세요.', true); return; }
+    $('#new-create').disabled = true;
+    const r = await call('activity:create', p);
+    $('#new-create').disabled = false;
+    if (!r) return;
+    const notes = ['활동을 만들었습니다.'];
+    if (r.photoRootCreated) notes.push(`사진 폴더를 정하지 않아 "${r.photoRootCreated}" 폴더를 만들어 씁니다.`);
+    if (r.skipped && r.skipped.length) notes.push(`쓸 수 없는 파일 ${r.skipped.length}개는 건너뛰었습니다(jpg·png 만 됩니다): ${r.skipped.join(', ')}`);
+    toast(notes.join(' '), !!(r.skipped && r.skipped.length));
+    showNewActivity(false);
+    renderActivity(r.detail);
+    loadActivities();
+  }
+  async function openActivityDetail(name) {
+    const d = await call('activity:get', { name });
+    if (d) { showNewActivity(false); renderActivity(d); }
+  }
+  /** 활동 하나를 화면에 그린다. keep: 저장하지 않고 고치던 글(text)·메모(memo)를 그대로 둔다 */
+  function renderActivity(d, keep = {}) {
+    const same = act.name === d.name;
+    const typed = { title: $('#act-title').value, body: $('#act-body').value, memo: $('#act-memo').value };
+    act.name = d.name; act.detail = d;
+    $('#act-detail').hidden = false;
+    for (const li of $$('#act-list li')) li.classList.toggle('on', li.dataset.name === d.name);
+    $('#act-name').textContent = d.name;
+    $('#act-state').textContent = STATE_TEXT[d.state] || d.state;
+    $('#act-state').className = 'badge' + (d.state === 'approved' ? ' approved' : '');
+    $('#act-memo').value = same && keep.memo ? typed.memo : d.memo.text;
+    $('#act-missing').textContent = d.memo.missing.length ? `메모에 ${d.memo.missing.join('·')}을 적어 주세요.` : (d.draft && d.draft.stale ? '메모가 바뀌었습니다. [다시 만들기]를 누르면 바뀐 메모로 글을 새로 만듭니다.' : '');
+    $('#act-draft').textContent = d.draft ? '다시 만들기' : '초안 만들기';
+    $('#act-draft').disabled = act.busy;
+    const keepText = same && keep.text && d.draft;
+    $('#act-title').value = keepText ? typed.title : (d.draft ? d.draft.title : '');
+    $('#act-body').value = keepText ? typed.body : (d.draft ? d.draft.body : '');
+    const extra = d.draft ? [d.draft.usageText, d.draft.truncated ? '글이 길어 끝이 잘렸을 수 있습니다.' : '', ...(d.draft.warnings || [])].filter(Boolean).join(' · ') : '';
+    $('#act-usage').textContent = extra;
+    for (const id of ['#act-title', '#act-body', '#act-save', '#act-copy-title', '#act-copy-body']) $(id).disabled = !d.draft;
+    // 사진
+    const box = clear($('#act-photos'));
+    if (!d.photoCount) box.appendChild(el('p', { class: 'muted', text: '사진이 없습니다. [사진 더 넣기]로 넣어 주세요.' }));
+    else if (!d.photosPrepared) box.appendChild(el('p', { class: 'muted', text: `사진 ${d.photoCount}장이 있습니다. [초안 만들기]를 누르면 게시용 사본을 만들어 여기에 보여 줍니다.` }));
+    for (const p of d.photos) {
+      const img = el('img', { alt: '' });
+      const card = el('label', { class: 'card', 'data-index': p.index }, [
+        el('input', { type: 'checkbox', checked: p.picked }),
+        img,
+        el('div', { class: 'cap' }, [el('span', { text: `${String(p.index).padStart(2, '0')} ${p.name}` }),
+          p.faceCloseup ? el('span', { class: 'warn', text: '얼굴 크게 나옴' }) : null, p.blurry ? el('span', { class: 'warn', text: '흐림' }) : null]),
+        el('input', { type: 'text', class: 'desc', value: p.desc, title: '사진 설명', maxlength: '100' })
+      ]);
+      box.appendChild(card);
+      call('activity:thumb', { name: d.name, index: p.index }).then(src => { if (src && act.name === d.name) img.src = src; });
+    }
+    $('#act-open-upload').disabled = !d.photosPrepared;
+    // 승인
+    const approved = d.state === 'approved' || d.state === 'posted';
+    $('#act-approve').hidden = approved || !d.draft;
+    $('#act-unapprove').hidden = !approved;
+    $('#act-approved').textContent = approved && d.approved ? `승인됨 · 사진 ${d.approved.photos.length}장 (${whenText(d.approved.approvedAt)})` : (d.draft ? '글과 사진을 확인한 뒤 승인해 주세요.' : '');
+  }
+  function currentActivity() { return act.name; }
+  async function makeDraft() {
+    if (act.busy || !act.name) return;
+    const name = act.name;
+    act.busy = true;
+    $('#act-draft').disabled = true;
+    $('#act-busy').textContent = '초안을 만드는 중입니다. 20초쯤 걸립니다.';
+    const d = await call('activity:draft', { name, note: $('#act-note').value.trim(), rank: $('#act-rank').checked });
+    act.busy = false;
+    $('#act-busy').textContent = '';
+    $('#act-draft').disabled = false;
+    if (d && currentActivity() === name) { $('#act-note').value = ''; renderActivity(d); loadActivities(); }
+  }
+  async function saveMemo() {
+    const d = await call('activity:saveMemo', { name: act.name, text: $('#act-memo').value });
+    if (d) { renderActivity(d, { text: true }); toast('메모를 저장했습니다.'); }
+  }
+  async function saveDraft() {
+    const d = await call('activity:saveDraft', { name: act.name, title: $('#act-title').value, body: $('#act-body').value });
+    if (d) { renderActivity(d); loadActivities(); toast('글을 저장했습니다.'); }
+  }
+  async function approveActivity() {
+    const cards = $$('#act-photos .card');
+    const photos = cards.filter(c => $('input[type=checkbox]', c).checked).map(c => Number(c.dataset.index));
+    const descs = {};
+    for (const c of cards) descs[c.dataset.index] = $('input.desc', c).value;
+    if (!photos.length) { toast('올릴 사진을 한 장 이상 골라 주세요.', true); return; }
+    const d = await call('activity:approve', { name: act.name, title: $('#act-title').value, body: $('#act-body').value, photos, descs });
+    if (d) { renderActivity(d); loadActivities(); toast('승인했습니다.'); }
+  }
+  async function unapproveActivity() {
+    const d = await call('activity:unapprove', { name: act.name });
+    if (d) { renderActivity(d); loadActivities(); }
+  }
+  async function copyText(text, what) {
+    if (await call('clipboard:write', { text })) toast(`${what}을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V 를 누르세요.`);
+  }
+  async function addPhotos() {
+    const r = await call('activity:addPhotos', { name: act.name });
+    if (!r) return;
+    renderActivity(r.detail, { text: true, memo: true }); loadActivities();
+    if (r.added || r.skipped.length) toast(`사진 ${r.added}장을 넣었습니다.` + (r.skipped.length ? ` 쓸 수 없는 파일 ${r.skipped.length}개는 건너뛰었습니다(jpg·png 만 됩니다): ${r.skipped.join(', ')}` : '') + (r.added ? ' 올릴 사진을 다시 확인해 주세요.' : ''), !!r.skipped.length);
   }
 
   /* ── 보관함 ───────────────────────────────────────────── */
@@ -334,6 +475,19 @@
   async function init() {
     for (const b of $$('#nav button[data-view]')) b.addEventListener('click', () => show(b.dataset.view));
     $('#scan-now').addEventListener('click', scanNow);
+    $('#act-new').addEventListener('click', () => showNewActivity(true));
+    $('#new-cancel').addEventListener('click', () => showNewActivity(false));
+    $('#new-pick').addEventListener('click', pickNewPhotos);
+    $('#new-create').addEventListener('click', createActivity);
+    $('#act-memo-save').addEventListener('click', saveMemo);
+    $('#act-draft').addEventListener('click', makeDraft);
+    $('#act-save').addEventListener('click', saveDraft);
+    $('#act-approve').addEventListener('click', approveActivity);
+    $('#act-unapprove').addEventListener('click', unapproveActivity);
+    $('#act-copy-title').addEventListener('click', () => copyText($('#act-title').value, '제목'));
+    $('#act-copy-body').addEventListener('click', () => copyText($('#act-body').value, '본문'));
+    $('#act-open-upload').addEventListener('click', () => call('activity:openFolder', { name: act.name, upload: true }));
+    $('#act-add-photos').addEventListener('click', addPhotos);
     $('#arc-school').addEventListener('change', () => { fillBoardSelect(); loadArchive(); });
     $('#arc-board').addEventListener('change', loadArchive);
     $('#arc-more').addEventListener('click', readMore);
