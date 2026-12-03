@@ -376,9 +376,12 @@ test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사
 
     assert.deepEqual(await h['clipboard:write']({ text: '고친 제목' }), { ok: true });
     assert.deepEqual(copied, ['고친 제목']);
-    await h['activity:openFolder']({ name, upload: true });
-    await h['activity:openFolder']({ name });
-    assert.deepEqual(opened, [path.join(fallback, name, 'upload'), path.join(fallback, name)]);
+    assert.deepEqual(await h['activity:openFolder']({ name, upload: true }), { ok: true, approvedOnly: false, count: 4 });   // 승인 전: 게시용 사본 전체
+    assert.deepEqual(await h['activity:openFolder']({ name }), { ok: true });
+    await h['activity:approve']({ name, title: '고친 제목', body: d.draft.body, photos: [2, 3] });
+    assert.deepEqual(await h['activity:openFolder']({ name, upload: true }), { ok: true, approvedOnly: true, count: 2 });    // 승인 뒤: 고른 사진만
+    assert.deepEqual(opened, [path.join(fallback, name, 'upload'), path.join(fallback, name), path.join(fallback, name, '올릴 사진')]);
+    assert.deepEqual(fs.readdirSync(path.join(fallback, name, '올릴 사진')).sort(), ['02.jpg', '03.jpg']);
 
     // 화면에서 온 값은 믿지 않는다
     await assert.rejects(h['activity:get']({ name: '../' + name }), /활동을 찾을 수 없습니다/);

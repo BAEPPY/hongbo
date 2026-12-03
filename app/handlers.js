@@ -276,9 +276,11 @@ function createHandlers(deps = {}) {
     'activity:unapprove': async ({ name } = {}) => activity.unapprove(config.load(), name),
     'activity:thumb': async ({ name, index } = {}) => activity.thumb(config.load(), name, index),
     'activity:openFolder': async ({ name, upload } = {}) => {
-      const dir = activity.dirOf(config.load(), name);
-      if (deps.openPath) await deps.openPath(upload ? require('path').join(dir, 'upload') : dir);
-      return { ok: true };
+      const cfg = config.load();
+      if (!upload) { if (deps.openPath) await deps.openPath(activity.dirOf(cfg, name)); return { ok: true }; }
+      const f = activity.postFolder(cfg, name);              // 승인했으면 승인한 사진만 모은 폴더
+      if (deps.openPath) await deps.openPath(f.dir);
+      return { ok: true, approvedOnly: f.approvedOnly, count: f.count };
     },
     'clipboard:write': async ({ text } = {}) => {
       if (typeof text !== 'string') throw new Error('쓸 수 없는 값입니다.');

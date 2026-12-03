@@ -167,6 +167,23 @@ test('사진을 더 넣으면 다시 준비해야 하고 승인이 풀린다. �
   assert.deepEqual([p.photosPrepared, p.photos.length], [true, 3]);
 });
 
+test('올릴 사진 폴더: 승인한 사진만 모은다. 승인 전에는 게시용 사본 전체를 연다', () => {
+  const dir = path.join(photoRoot, NAME);
+  const all = activity.postFolder(cfg, NAME);
+  assert.deepEqual([all.dir, all.approvedOnly, all.count], [path.join(dir, 'upload'), false, 3]);
+  const d = activity.detail(cfg, NAME);
+  activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [1, 3] });
+  const f = activity.postFolder(cfg, NAME);
+  assert.deepEqual([f.dir, f.approvedOnly, f.count], [path.join(dir, '올릴 사진'), true, 2]);
+  assert.deepEqual(fs.readdirSync(f.dir).sort(), ['01.jpg', '03.jpg']);             // 화면의 사진 번호 그대로
+  activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [2] });
+  assert.deepEqual(fs.readdirSync(activity.postFolder(cfg, NAME).dir), ['02.jpg']); // 다시 승인하면 다시 모은다
+  assert.equal(activity.detail(cfg, NAME).photoCount, 3);                           // 모은 폴더는 활동 사진으로 세지 않는다
+  activity.unapprove(cfg, NAME);
+  assert.equal(activity.postFolder(cfg, NAME).approvedOnly, false);
+  assert.equal(fs.existsSync(path.join(dir, '올릴 사진')), false);                   // 승인이 풀리면 지난 묶음을 남기지 않는다
+});
+
 test('작은 사진: 긴 쪽 320 이하의 data URL', async () => {
   const url = await activity.thumb(cfg, NAME, 1);
   assert.ok(url.startsWith('data:image/jpeg;base64,'));

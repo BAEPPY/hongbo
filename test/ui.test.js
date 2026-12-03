@@ -60,7 +60,7 @@ const ANSWERS = {
   'activity:saveDraft': DETAIL, 'activity:approve': APPROVED, 'activity:unapprove': DETAIL, 'activity:thumb': 'data:image/jpeg;base64,/9j/AA==',
   'activity:pickPhotos': { paths: ['C:\\a\\1.jpg', 'C:\\a\\2.jpg'] },
   'activity:create': { detail: Object.assign({}, DETAIL, { state: 'new', draft: null }), skipped: ['IMG_9.HEIC'], photoRootCreated: 'C:\\Users\\x\\Documents\\홍보사진' },
-  'activity:addPhotos': { detail: DETAIL, added: 1, skipped: [] }, 'activity:openFolder': { ok: true }, 'clipboard:write': { ok: true },
+  'activity:addPhotos': { detail: DETAIL, added: 1, skipped: [] }, 'activity:openFolder': { ok: true, approvedOnly: false, count: 2 }, 'clipboard:write': { ok: true },
   'check:start': { ok: true }, 'check:poll': { loginState: 'in', certDialogSeen: false }, 'check:capture': { ok: true, loginState: 'in', writeFormFound: true }, 'check:save': 'C:\\보고서.txt', 'check:stop': { ok: true }
 };
 
@@ -414,6 +414,9 @@ test('승인: 고친 글, 체크한 사진, 사진 설명을 보낸다', { skip 
   assert.deepEqual(await calls('activity:approve'), [{ name: ACT, title: '고친 제목', body: '첫 문단 <b>굵게</b>\n\n□ 둘째 문단', photos: [1, 2], descs: { 1: '감귤 따기 체험 사진 1', 2: '귤을 따는 모습' } }]);
   assert.ok((await page.textContent('#act-state')).includes('승인됨'));
   assert.equal(await page.isVisible('#act-approve'), false);
+  await page.evaluate(() => { const call = window.hongbo.call; window.hongbo.call = (n, p) => (n === 'activity:openFolder' ? (window.__calls.push([n, p]), Promise.resolve({ ok: true, approvedOnly: true, count: 2 })) : call(n, p)); });
+  await page.click('#act-open-upload');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('승인한 사진 2장'));
   await page.click('#act-unapprove');
   await page.waitForSelector('#act-approve:visible');
   assert.deepEqual(await calls('activity:unapprove'), [{ name: ACT }]);
@@ -430,6 +433,7 @@ test('복사, 폴더 열기, 사진 더 넣기, 글 저장', { skip }, async () 
   await page.click('#act-open-upload');
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:openFolder'));
   assert.deepEqual(await calls('activity:openFolder'), [{ name: ACT, upload: true }]);
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('승인 전'));   // 뺀 사진도 들어 있다고 알린다
   await page.click('#act-add-photos');
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('1장'));
   assert.deepEqual(await calls('activity:addPhotos'), [{ name: ACT }]);

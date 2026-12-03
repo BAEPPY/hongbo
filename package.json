@@ -1,6 +1,6 @@
 {
   "name": "hongbo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "제주 초등학교 홍보 도우미 — 학교 홈페이지 글을 모아 보관, 사진 폴더로 홍보글 초안, 확인·승인 뒤 학교 홈페이지 두 게시판에 게시",
   "author": "BAEPPY",
   "private": true,

@@ -220,6 +220,12 @@
   async function copyText(text, what) {
     if (await call('clipboard:write', { text })) toast(`${what}을 복사했습니다. 붙여 넣을 곳에서 Ctrl+V 를 누르세요.`);
   }
+  async function openPostFolder() {
+    const r = await call('activity:openFolder', { name: act.name, upload: true });
+    if (!r) return;
+    if (r.approvedOnly) toast(`승인한 사진 ${r.count}장만 모은 폴더를 열었습니다.`);
+    else toast(`아직 승인 전이라 게시용 사진 ${r.count}장이 모두 든 폴더를 열었습니다(뺀 사진도 들어 있습니다). 승인하면 고른 사진만 모아 드립니다.`, true);
+  }
   async function addPhotos() {
     const r = await call('activity:addPhotos', { name: act.name });
     if (!r) return;
@@ -486,7 +492,7 @@
     $('#act-unapprove').addEventListener('click', unapproveActivity);
     $('#act-copy-title').addEventListener('click', () => copyText($('#act-title').value, '제목'));
     $('#act-copy-body').addEventListener('click', () => copyText($('#act-body').value, '본문'));
-    $('#act-open-upload').addEventListener('click', () => call('activity:openFolder', { name: act.name, upload: true }));
+    $('#act-open-upload').addEventListener('click', openPostFolder);
     $('#act-add-photos').addEventListener('click', addPhotos);
     $('#arc-school').addEventListener('change', () => { fillBoardSelect(); loadArchive(); });
     $('#arc-board').addEventListener('change', loadArchive);
