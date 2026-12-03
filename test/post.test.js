@@ -23,6 +23,8 @@ test('승인 → 게시 계획 → 게시 기록', async () => {
 
   const a = post.approve(dir, cfg, { photos: ['1', '03'], body: '□ 첫 문단(고침)\n\n□ 둘째 문단' });
   assert.deepEqual(a.photos.map(p => path.basename(p)), ['01.jpg', '03.jpg']);
+  assert.deepEqual(a.photoDescs, ['안전체험관 사진 1', '안전체험관 사진 3']);                       // 설명을 주지 않으면 "활동명 사진 N"
+  assert.deepEqual(post.approve(dir, cfg, { photos: ['1', '03'], body: '□ 첫 문단(고침)\n\n□ 둘째 문단', descs: { 3: '  체험관 앞에서  ' } }).photoDescs, ['안전체험관 사진 1', '체험관 앞에서']);
   assert.equal(folders.state(dir, 'draft').body, '□ 첫 문단(고침)\n\n□ 둘째 문단');   // 고친 본문이 초안에도 반영
   assert.equal(folders.describe(dir).state, 'approved');
 
