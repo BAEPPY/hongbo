@@ -85,3 +85,6 @@ textarea { font: inherit; line-height: 1.7; border: 1px solid #c9d6d4; border-ra
 .card .cap { padding: 6px 8px; font-size: 12px; }
 .card input.desc { width: calc(100% - 16px); margin: 0 8px 8px; font-size: 12px; padding: 4px 6px; }
 .card .warn { display: inline-block; background: var(--warn-bg); color: var(--warn); border-radius: 4px; padding: 0 6px; margin-left: 6px; font-size: 11px; }
+#act-photo-problems:empty { display: none; }
+#act-title[readonly], #act-body[readonly] { background: #f3f6f5; color: var(--sub); }
+.card:has(input:disabled) { opacity: .85; }

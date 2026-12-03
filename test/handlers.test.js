@@ -349,6 +349,9 @@ test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사
   try {
     const { h } = await fresh({ pickFiles: async () => picked, openPath: async p => { opened.push(p); }, copyText: t => { copied.push(t); }, defaultPhotoRoot: fallback });
     assert.deepEqual(await h['activities:list'](), []);
+    // 사진 경로는 [사진 고르기] 창에서 고른 것만 받는다 (화면이 보낸 아무 경로나 복사하지 않는다)
+    await assert.rejects(h['activity:create']({ date: '2026-11-27', target: '3학년', activity: '고르지 않은 사진', detail: 'x', photos: [picked[0]] }), /사진 고르기/);
+    assert.equal(fs.existsSync(path.join(fallback, '2026-11-27 3학년 고르지 않은 사진')), false);
     assert.deepEqual(await h['activity:pickPhotos'](), { paths: picked });
 
     // 사진 폴더를 정하지 않은 채 만들면 문서/홍보사진 을 만들어 쓰고 알려 준다
@@ -361,13 +364,24 @@ test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사
     assert.equal((await h['activity:create']({ date: '2026-11-29', target: '학부모', activity: '연수', detail: 'x' })).photoRootCreated, null);
     assert.deepEqual((await h['activities:list']()).map(a => [a.name, a.state, a.photoCount, a.hasMemo, a.title]), [['2026-11-29 학부모 연수', 'new', 0, true, null], [name, 'new', 2, true, null]]);
 
+    // 초안을 만들지 않고 사진만 준비할 수 있다 (AI 를 부르지 않는다)
+    const pr = await h['activity:prepare']({ name });
+    assert.deepEqual([pr.state, pr.photosPrepared, pr.photos.length, ai.requests.length], ['new', true, 2, 0]);
+
     const d = await h['activity:draft']({ name, note: '', rank: false });
     assert.equal(d.state, 'drafted');
     assert.equal(d.photos.length, 2);
     assert.equal((await h['activities:list']()).find(a => a.name === name).title, d.draft.title);
     assert.ok((await h['activity:thumb']({ name, index: 1 })).startsWith('data:image/jpeg;base64,'));
     assert.equal((await h['activity:saveMemo']({ name, text: '대상: 3학년\n내용: 감귤을 땄다\n규모: 70명' })).draft.stale, true);
-    assert.equal((await h['activity:saveDraft']({ name, title: '고친 제목', body: d.draft.body })).draft.title, '고친 제목');
+    // 체크를 바꾸면 그 자리에서 기억하고, 글을 고쳐 저장해도 그대로다
+    const sp = await h['activity:savePicks']({ name, photos: [2], descs: { 1: '', 2: '귤을 따는 모습' } });
+    assert.deepEqual(sp.photos.map(p => [p.picked, p.desc]), [[false, '감귤 따기 체험 사진 1'], [true, '귤을 따는 모습']]);
+    await assert.rejects(h['activity:savePicks']({ name, photos: '2', descs: {} }), /쓸 수 없는 값/);
+    await assert.rejects(h['activity:savePicks']({ name, photos: [2], descs: { 2: 5 } }), /쓸 수 없는 값/);
+    const sd = await h['activity:saveDraft']({ name, title: '고친 제목', body: d.draft.body });
+    assert.equal(sd.draft.title, '고친 제목');
+    assert.deepEqual(sd.photos.map(p => p.picked), [false, true]);
     const ap = await h['activity:approve']({ name, title: '고친 제목', body: d.draft.body, photos: [1], descs: { 1: '귤을 따는 모습' } });
     assert.deepEqual([ap.state, ap.approved.photoDescs], ['approved', ['귤을 따는 모습']]);
     assert.equal((await h['activity:unapprove']({ name })).state, 'drafted');
@@ -390,6 +404,16 @@ test('활동: 새 활동을 만들고, 초안을 만들고, 승인하고, 복사
     await assert.rejects(h['clipboard:write']({ text: 5 }), /쓸 수 없는 값/);
     await assert.rejects(h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', detail: 'x' }), /같은 이름의 활동이 이미 있습니다/);
     await assert.rejects(h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '다른 것', detail: 'x', photos: 'C:\\x.jpg' }), /쓸 수 없는 값/);
+
+    // 깨진 사진을 넣어도 멈추지 않고, 뺐다고 알려 준다
+    const broken = path.join(srcDir, 'IMG_0 깨진.jpg'); fs.writeFileSync(broken, 'jpg 가 아님');
+    picked.length = 0; picked.push(broken);
+    const bad = await h['activity:addPhotos']({ name });
+    assert.deepEqual([bad.added, bad.detail.photosPrepared, bad.detail.photos.length, bad.detail.photoProblems], [1, true, 4, { unreadable: ['IMG_0 깨진.jpg'], over: 0 }]);
+
+    // 정해 둔 사진 폴더가 안 보이면 "활동이 없습니다"가 아니라 이유를 알린다
+    config.save({ photoRoot: path.join(base, '빠진 드라이브') });
+    await assert.rejects(h['activities:list'](), /사진 폴더를 찾을 수 없습니다/);
   } finally {
     await ai.close();
     for (const [k, v] of [['ANTHROPIC_API_KEY', saved.key], ['ANTHROPIC_BASE_URL', saved.url]]) { if (v == null) delete process.env[k]; else process.env[k] = v; }
@@ -410,6 +434,10 @@ test('활동: 초안은 한 번에 하나만 만든다', async () => {
     const made = await h['activity:create']({ date: '2026-11-28', target: '3학년', activity: '체험', detail: '했다' });
     const first = h['activity:draft']({ name: made.detail.name });
     await assert.rejects(h['activity:draft']({ name: made.detail.name }), /초안을 만드는 중입니다/);
+    // 만드는 동안에는 그 활동의 글·사진·승인을 바꾸지 못한다 (끝나면서 덮어쓰거나 승인이 말없이 풀리지 않게)
+    for (const [call, p] of [['activity:approve', { title: 'a', body: 'b', photos: [1], descs: {} }], ['activity:saveDraft', { title: 'a', body: 'b' }], ['activity:addPhotos', {}], ['activity:savePicks', { photos: [], descs: {} }], ['activity:unapprove', {}], ['activity:prepare', {}]]) {
+      await assert.rejects(h[call](Object.assign({ name: made.detail.name }, p)), /초안을 만드는 중입니다/, call);
+    }
     release();
     assert.equal((await first).state, 'drafted');
     assert.equal((await h['activity:draft']({ name: made.detail.name, note: '짧게' })).state, 'drafted');   // 끝난 뒤에는 다시 만들 수 있다

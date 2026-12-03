@@ -78,7 +78,15 @@ function createHandlers(deps = {}) {
   const makeCheck = deps.createCheck || (cfg => require('../lib/check').createCheck(cfg));
   let check = null;
   let last = null;
-  let drafting = false;                                       // 초안은 한 번에 하나만 만든다
+  let draftingName = null;                                    // 초안은 한 번에 하나만 만든다. 만드는 동안 그 활동은 잠근다
+  const notWhileDrafting = name => { if (draftingName !== null && draftingName === String(name)) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 해 주세요.'); };
+  const pickedPaths = new Set();                              // [사진 고르기] 창에서 사용자가 고른 경로. 이것만 복사한다
+  const choices = (photos, descs) => {
+    if (!Array.isArray(photos) || photos.length > 99 || (descs != null && typeof descs !== 'object')) throw new Error('쓸 수 없는 값입니다.');
+    const d = {};
+    for (const [k, v] of Object.entries(descs || {})) d[k] = str(v, 100, '사진 설명');
+    return { photos, descs: d };
+  };
   // 사이트에 보내는 일은 한 줄로 세워 하나씩 한다 (수집과 "한 번 읽기"가 겹치지 않게)
   let queue = Promise.resolve();
   const inLine = fn => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
@@ -240,14 +248,20 @@ function createHandlers(deps = {}) {
     'archive:get': async ({ key } = {}) => archive.get(String(key || '')),
 
     /* ── 활동: 새 활동 → 초안 → 고치기 → 승인 → 복사 ── */
-    'activities:list': async () => folders.listActivities(config.load()).map(a => ({ name: a.name, date: a.date, target: a.target, activity: a.activity,
-      state: a.state, photoCount: a.photoCount, hasMemo: a.hasMemo, title: a.draft ? a.draft.title : null })),
-    'activity:pickPhotos': async () => ({ paths: deps.pickFiles ? await deps.pickFiles() : [] }),
+    'activities:list': async () => { const cfg = config.load(); activity.checkPhotoRoot(cfg); return folders.listActivities(cfg).map(a => ({ name: a.name, date: a.date, target: a.target, activity: a.activity,
+      state: a.state, photoCount: a.photoCount, hasMemo: a.hasMemo, title: a.draft ? a.draft.title : null })); },
+    'activity:pickPhotos': async () => {
+      const got = deps.pickFiles ? await deps.pickFiles() : [];
+      for (const p of got) pickedPaths.add(p);
+      return { paths: got };
+    },
     'activity:create': async (p = {}) => {
       const input = { date: str(p.date, 10, '날짜'), target: str(p.target, 40, '대상'), activity: str(p.activity, 80, '활동명'), detail: str(p.detail, 20000, '내용'), photos: paths(p.photos) };
+      if (input.photos.some(x => !pickedPaths.has(x))) throw new Error('사진은 [사진 고르기]로 고른 것만 넣을 수 있습니다.');
       activity.safeFolderName(input);                           // 사진 폴더를 만들기 전에 날짜·활동명부터 확인
       const root = activity.ensurePhotoRoot(config.load(), deps.defaultPhotoRoot || require('path').join(config.home(), '홍보사진'));
       const made = activity.create(root.cfg, input);
+      pickedPaths.clear();
       return { detail: activity.detail(root.cfg, made.name), skipped: made.skipped, photoRootCreated: root.created ? root.cfg.photoRoot : null };
     },
     'activity:get': async ({ name } = {}) => activity.detail(config.load(), name),
@@ -255,25 +269,28 @@ function createHandlers(deps = {}) {
     'activity:addPhotos': async ({ name } = {}) => {
       const cfg = config.load();
       activity.dirOf(cfg, name);
+      notWhileDrafting(name);
       const picked = deps.pickFiles ? await deps.pickFiles() : [];
+      notWhileDrafting(name);                                   // 창이 떠 있는 사이에 초안 만들기가 시작됐을 수 있다
       const r = activity.addPhotos(cfg, name, picked);
       const detail = r.added ? await activity.preparePhotos(cfg, name, {}) : activity.detail(cfg, name);
       return { detail, added: r.added, skipped: r.skipped };
     },
+    'activity:prepare': async ({ name } = {}) => { notWhileDrafting(name); return activity.preparePhotos(config.load(), name, {}); },   // 사진은 AI 로 보내지 않는다
     'activity:draft': async ({ name, note, rank } = {}) => {
-      if (drafting) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
-      drafting = true;
-      try { return await activity.makeDraft(config.load(), name, { note: str(note, 500, '고칠 점'), rank: rank === true }); }
-      finally { drafting = false; }
+      if (draftingName !== null) throw new Error('초안을 만드는 중입니다. 끝난 뒤에 다시 눌러 주세요.');
+      const clean = { note: str(note, 500, '고칠 점'), rank: rank === true };
+      draftingName = String(name);
+      try { return await activity.makeDraft(config.load(), name, clean); }
+      finally { draftingName = null; }
     },
-    'activity:saveDraft': async ({ name, title, body } = {}) => activity.saveDraft(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문') }),
+    'activity:saveDraft': async ({ name, title, body } = {}) => { notWhileDrafting(name); return activity.saveDraft(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문') }); },
+    'activity:savePicks': async ({ name, photos, descs } = {}) => { notWhileDrafting(name); return activity.savePicks(config.load(), name, choices(photos, descs)); },
     'activity:approve': async ({ name, title, body, photos, descs } = {}) => {
-      if (!Array.isArray(photos) || photos.length > 99) throw new Error('쓸 수 없는 값입니다.');
-      const d = {};
-      for (const [k, v] of Object.entries(descs && typeof descs === 'object' ? descs : {})) d[k] = str(v, 100, '사진 설명');
-      return activity.approve(config.load(), name, { title: str(title, 200, '제목'), body: str(body, 20000, '본문'), photos, descs: d });
+      notWhileDrafting(name);
+      return activity.approve(config.load(), name, Object.assign({ title: str(title, 200, '제목'), body: str(body, 20000, '본문') }, choices(photos, descs)));
     },
-    'activity:unapprove': async ({ name } = {}) => activity.unapprove(config.load(), name),
+    'activity:unapprove': async ({ name } = {}) => { notWhileDrafting(name); return activity.unapprove(config.load(), name); },
     'activity:thumb': async ({ name, index } = {}) => activity.thumb(config.load(), name, index),
     'activity:openFolder': async ({ name, upload } = {}) => {
       const cfg = config.load();

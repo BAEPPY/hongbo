@@ -30,8 +30,8 @@ const ACT = '2026-11-28 3학년 감귤 따기 체험';
 const DETAIL = { name: ACT, date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', state: 'drafted', photoCount: 2,
   memo: { text: '대상: 3학년\n내용: 감귤을 땄다', missing: [] },
   draft: { title: '한라초 3학년, 감귤 따기 체험 실시', body: '첫 문단 <b>굵게</b>\n\n□ 둘째 문단', createdAt: '2026-12-03T01:00:00.000Z', editedAt: null, usageText: '입력 1,000 · 출력 400 토큰 · 약 $0.012 · Claude Sonnet 5', truncated: false, warnings: [], stale: false },
-  photos: [{ index: 1, name: 'IMG_1.jpg', picked: true, desc: '감귤 따기 체험 사진 1', faceCloseup: false, blurry: false, caption: '' }, { index: 2, name: 'IMG_2.jpg', picked: false, desc: '감귤 따기 체험 사진 2', faceCloseup: true, blurry: false, caption: '' }],
-  photosPrepared: true, approved: null };
+  photos: [{ index: 1, name: 'IMG_1.jpg', picked: true, desc: '감귤 따기 체험 사진 1', faceCloseup: false, blurry: false, caption: '' }, { index: 2, name: '<i>IMG_2</i>.jpg', picked: false, desc: '감귤 따기 체험 사진 2', faceCloseup: true, blurry: false, caption: '' }],
+  photosPrepared: true, photoProblems: { unreadable: [], over: 0 }, approved: null };
 const APPROVED = Object.assign({}, DETAIL, { state: 'approved', approved: { approvedAt: '2026-12-03T02:00:00.000Z', photos: [1, 2], photoDescs: ['감귤 따기 체험 사진 1', '귤을 따는 모습'] },
   photos: [Object.assign({}, DETAIL.photos[0]), Object.assign({}, DETAIL.photos[1], { picked: true, desc: '귤을 따는 모습' })] });
 const ANSWERS = {
@@ -57,7 +57,7 @@ const ANSWERS = {
     { name: '2026-11-20 학부모 연수', date: '2026-11-20', target: '학부모', activity: '연수', state: 'new', photoCount: 0, hasMemo: true, title: null }],
   'activity:get': DETAIL, 'activity:saveMemo': Object.assign({}, DETAIL, { draft: Object.assign({}, DETAIL.draft, { stale: true }) }),
   'activity:draft': Object.assign({}, DETAIL, { draft: Object.assign({}, DETAIL.draft, { title: '다시 만든 제목' }) }),
-  'activity:saveDraft': DETAIL, 'activity:approve': APPROVED, 'activity:unapprove': DETAIL, 'activity:thumb': 'data:image/jpeg;base64,/9j/AA==',
+  'activity:saveDraft': DETAIL, 'activity:savePicks': DETAIL, 'activity:prepare': DETAIL, 'activity:approve': APPROVED, 'activity:unapprove': DETAIL, 'activity:thumb': 'data:image/jpeg;base64,/9j/AA==',
   'activity:pickPhotos': { paths: ['C:\\a\\1.jpg', 'C:\\a\\2.jpg'] },
   'activity:create': { detail: Object.assign({}, DETAIL, { state: 'new', draft: null }), skipped: ['IMG_9.HEIC'], photoRootCreated: 'C:\\Users\\x\\Documents\\홍보사진' },
   'activity:addPhotos': { detail: DETAIL, added: 1, skipped: [] }, 'activity:openFolder': { ok: true, approvedOnly: false, count: 2 }, 'clipboard:write': { ok: true },
@@ -374,7 +374,9 @@ test('활동 열기: 메모, 초안, 사진 카드', { skip }, async () => {
   assert.deepEqual(await calls('activity:thumb'), [{ name: ACT, index: 1 }, { name: ACT, index: 2 }]);
   assert.ok((await page.textContent('#act-post-note')).includes('다음 판'));
   assert.equal(await page.isVisible('#act-unapprove'), false);
-  assert.equal(await page.locator('#act-detail b').count(), 0);
+  assert.equal(await page.locator('#act-photos i').count(), 0);                    // 파일 이름을 HTML 로 해석하지 않는다
+  assert.ok((await page.locator('#act-photos .card').nth(1).textContent()).includes('<i>IMG_2</i>.jpg'));
+  assert.equal((await page.textContent('#act-photo-problems')).trim(), '');
   assert.deepEqual(errors, []);
 });
 
@@ -384,7 +386,13 @@ test('초안 만들기: 도는 동안 잠기고, 끝나면 글이 바뀐다', { 
   await page.click('#act-draft');
   assert.equal(await page.isDisabled('#act-draft'), true);
   assert.ok((await page.textContent('#act-busy')).includes('초안을 만드는 중입니다'));
+  // 만드는 동안에는 글·사진·승인을 건드리지 못한다 (끝나면서 덮어쓰이지 않게)
+  for (const id of ['#act-approve', '#act-add-photos', '#act-save']) assert.equal(await page.isDisabled(id), true, id);
+  assert.equal(await page.evaluate(() => document.querySelector('#act-body').readOnly), true);
+  assert.equal(await page.locator('#act-photos .card input[type=checkbox]').first().isDisabled(), true);
   await page.waitForFunction(() => !document.querySelector('#act-draft').disabled);
+  for (const id of ['#act-approve', '#act-add-photos', '#act-save']) assert.equal(await page.isDisabled(id), false, id);
+  assert.equal(await page.evaluate(() => document.querySelector('#act-body').readOnly), false);
   assert.deepEqual(await calls('activity:draft'), [{ name: ACT, note: '둘째 문단을 짧게', rank: false }]);
   assert.equal(await page.inputValue('#act-title'), '다시 만든 제목');
   assert.equal((await page.textContent('#act-busy')).trim(), '');
@@ -414,12 +422,112 @@ test('승인: 고친 글, 체크한 사진, 사진 설명을 보낸다', { skip 
   assert.deepEqual(await calls('activity:approve'), [{ name: ACT, title: '고친 제목', body: '첫 문단 <b>굵게</b>\n\n□ 둘째 문단', photos: [1, 2], descs: { 1: '감귤 따기 체험 사진 1', 2: '귤을 따는 모습' } }]);
   assert.ok((await page.textContent('#act-state')).includes('승인됨'));
   assert.equal(await page.isVisible('#act-approve'), false);
+  // 승인한 뒤에는 글·사진을 잠근다. 고치려면 [승인 취소]
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#act-title').readOnly, document.querySelector('#act-body').readOnly]), [true, true]);
+  assert.deepEqual(await page.locator('#act-photos .card input').evaluateAll(els => els.map(e => e.disabled)), [true, true, true, true]);
+  for (const id of ['#act-draft', '#act-save', '#act-add-photos']) assert.equal(await page.isDisabled(id), true, id);
+  assert.ok((await page.textContent('#act-approved')).includes('승인 취소'));
   await page.evaluate(() => { const call = window.hongbo.call; window.hongbo.call = (n, p) => (n === 'activity:openFolder' ? (window.__calls.push([n, p]), Promise.resolve({ ok: true, approvedOnly: true, count: 2 })) : call(n, p)); });
   await page.click('#act-open-upload');
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('승인한 사진 2장'));
   await page.click('#act-unapprove');
   await page.waitForSelector('#act-approve:visible');
   assert.deepEqual(await calls('activity:unapprove'), [{ name: ACT }]);
+  assert.equal(await page.evaluate(() => document.querySelector('#act-body').readOnly), false);
+  assert.equal(await page.isDisabled('#act-draft'), false);
+});
+
+test('체크와 사진 설명은 바꾸는 즉시 기억한다 (승인하지 않아도, 글을 고쳐도 뺀 사진이 다시 체크되지 않게)', { skip }, async () => {
+  await openActivity();
+  await page.locator('#act-photos .card input[type=checkbox]').nth(0).uncheck();
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:savePicks'));
+  assert.deepEqual(await calls('activity:savePicks'), [{ name: ACT, photos: [], descs: { 1: '감귤 따기 체험 사진 1', 2: '감귤 따기 체험 사진 2' } }]);
+  await page.locator('#act-photos .card input[type=checkbox]').nth(1).check();
+  await page.locator('#act-photos .card input.desc').nth(1).fill('귤을 따는 모습');
+  await page.locator('#act-photos .card input.desc').nth(1).blur();
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'activity:savePicks').length === 3);
+  assert.deepEqual((await calls('activity:savePicks'))[2], { name: ACT, photos: [2], descs: { 1: '감귤 따기 체험 사진 1', 2: '귤을 따는 모습' } });
+  // 기억했다는 답이 와도 고르던 화면을 다시 그리지 않는다 (가짜 답은 "1번만 체크"지만 화면은 그대로)
+  assert.deepEqual(await page.locator('#act-photos .card input[type=checkbox]').evaluateAll(els => els.map(e => e.checked)), [false, true]);
+  assert.equal(await page.locator('#act-photos .card input.desc').nth(1).inputValue(), '귤을 따는 모습');
+});
+
+test('고치던 메모와 글은 칸을 벗어나면 저장한다. 초안을 만들기 전에 메모가 먼저 저장된다', { skip }, async () => {
+  const fresh = Object.assign({}, DETAIL, { state: 'new', draft: null, memo: { text: '', missing: ['대상', '내용'] } });
+  await openActivity({ 'activity:get': fresh, 'activity:saveMemo': Object.assign({}, fresh, { memo: { text: '대상: 3학년\n내용: 감귤을 땄다', missing: [] } }) });
+  await page.fill('#act-memo', '대상: 3학년\n내용: 감귤을 땄다');
+  await page.click('#act-draft');                                               // [메모 저장]을 누르지 않고 바로
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:draft'));
+  const order = await page.evaluate(() => window.__calls.map(c => c[0]).filter(n => n === 'activity:saveMemo' || n === 'activity:draft'));
+  assert.deepEqual(order, ['activity:saveMemo', 'activity:draft']);              // 한 번만, 초안보다 먼저
+  assert.deepEqual(await calls('activity:saveMemo'), [{ name: ACT, text: '대상: 3학년\n내용: 감귤을 땄다' }]);
+  await page.waitForFunction(() => !document.querySelector('#act-draft').disabled);
+
+  await openActivity();
+  await page.fill('#act-body', '직접 고친 본문');
+  await page.locator('#act-body').blur();
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveDraft'));
+  assert.deepEqual(await calls('activity:saveDraft'), [{ name: ACT, title: '한라초 3학년, 감귤 따기 체험 실시', body: '직접 고친 본문' }]);
+  assert.equal(await page.inputValue('#act-body'), '직접 고친 본문');             // 저장했다는 답이 와도 쓰던 칸을 덮어쓰지 않는다
+  await page.fill('#act-memo', '대상: 3학년\n내용: 감귤을 땄다\n소감: 재미있었다');
+  await page.locator('#act-list li').nth(1).click();                             // 저장하지 않고 다른 활동으로
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveMemo'));
+  assert.equal((await calls('activity:saveMemo'))[0].text, '대상: 3학년\n내용: 감귤을 땄다\n소감: 재미있었다');
+});
+
+test('직접 고친 글이 있으면 [다시 만들기]가 지우기 전에 묻는다. 고칠 점을 적었으면 묻지 않고 그 글을 고친다', { skip }, async () => {
+  await openActivity();
+  const asked = [];
+  let answer = false;
+  page.on('dialog', d => { asked.push(d.message()); if (answer) d.accept(); else d.dismiss(); });
+  await page.fill('#act-body', '직접 고친 본문');
+  await page.click('#act-draft');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveDraft'));
+  assert.equal(asked.length, 1);
+  assert.ok(asked[0].includes('고친 내용'), asked[0]);
+  assert.equal((await calls('activity:draft')).length, 0);                       // 아니오 → 만들지 않는다
+  assert.equal(await page.inputValue('#act-body'), '직접 고친 본문');
+  assert.equal(await page.isDisabled('#act-draft'), false);
+  answer = true;
+  await page.click('#act-draft');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:draft') && !document.querySelector('#act-draft').disabled);
+  assert.equal(asked.length, 2);
+  assert.equal(await page.inputValue('#act-title'), '다시 만든 제목');
+
+  await openActivity();
+  const asked2 = [];
+  page.on('dialog', d => { asked2.push(d.message()); d.dismiss(); });
+  await page.fill('#act-body', '직접 고친 본문');
+  await page.fill('#act-note', '첫 문장을 짧게');
+  await page.click('#act-draft');
+  await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:draft'));
+  assert.deepEqual(asked2, []);
+  const order = await page.evaluate(() => window.__calls.filter(c => c[0] === 'activity:saveDraft' || c[0] === 'activity:draft').map(c => [c[0], c[1].body || c[1].note]));
+  assert.deepEqual(order, [['activity:saveDraft', '직접 고친 본문'], ['activity:draft', '첫 문장을 짧게']]);   // 고친 글을 먼저 저장해야 그 글을 고친다
+});
+
+test('다른 활동으로 가면 AI 사진 판정 체크와 고칠 점을 지운다', { skip }, async () => {
+  await openActivity();
+  await page.check('#act-rank');
+  await page.fill('#act-note', '짧게');
+  await page.locator('#act-list li').nth(1).click();
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'activity:get').length === 2);
+  await page.waitForFunction(() => document.querySelector('#act-note').value === '');
+  assert.equal(await page.isChecked('#act-rank'), false);
+});
+
+test('읽을 수 없는 사진은 뺐다고 알리고, 준비 안 된 사진은 [사진 준비]로 준비한다', { skip }, async () => {
+  await openActivity({ 'activity:get': Object.assign({}, DETAIL, { photoCount: 4, photoProblems: { unreadable: ['깨진 <b>사진</b>.jpg'], over: 3 } }) });
+  const text = await page.textContent('#act-photo-problems');
+  assert.ok(text.includes('깨진 <b>사진</b>.jpg') && text.includes('99장') && text.includes('3장'), text);
+  assert.equal(await page.isVisible('#act-prepare'), false);
+
+  await openActivity({ 'activity:get': Object.assign({}, DETAIL, { photos: [], photosPrepared: false }) });
+  assert.ok((await page.textContent('#act-photos')).includes('사진 2장이 있습니다'));
+  await page.click('#act-prepare');
+  await page.waitForFunction(() => document.querySelectorAll('#act-photos .card').length === 2);
+  assert.deepEqual(await calls('activity:prepare'), [{ name: ACT }]);
+  assert.equal(await page.isVisible('#act-prepare'), false);
 });
 
 test('복사, 폴더 열기, 사진 더 넣기, 글 저장', { skip }, async () => {
@@ -434,13 +542,18 @@ test('복사, 폴더 열기, 사진 더 넣기, 글 저장', { skip }, async () 
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:openFolder'));
   assert.deepEqual(await calls('activity:openFolder'), [{ name: ACT, upload: true }]);
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('승인 전'));   // 뺀 사진도 들어 있다고 알린다
+  await page.click('#act-open-dir');
+  await page.waitForFunction(() => window.__calls.filter(c => c[0] === 'activity:openFolder').length === 2);
+  assert.deepEqual((await calls('activity:openFolder'))[1], { name: ACT });
   await page.click('#act-add-photos');
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('1장'));
   assert.deepEqual(await calls('activity:addPhotos'), [{ name: ACT }]);
   await page.fill('#act-title', '저장할 제목');
   await page.click('#act-save');
   await page.waitForFunction(() => window.__calls.some(c => c[0] === 'activity:saveDraft'));
-  assert.deepEqual(await calls('activity:saveDraft'), [{ name: ACT, title: '저장할 제목', body: '고친 본문' }]);
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('글을 저장했습니다'));
+  // 본문은 칸을 벗어날 때 이미 저장됐고, [글 저장]은 바뀐 것(제목)만 한 번 더 보낸다
+  assert.deepEqual(await calls('activity:saveDraft'), [{ name: ACT, title: '한라초 3학년, 감귤 따기 체험 실시', body: '고친 본문' }, { name: ACT, title: '저장할 제목', body: '고친 본문' }]);
 });
 
 test('메모: 빠진 항목을 알려 주고, 저장하면 초안이 낡았다고 알린다', { skip }, async () => {

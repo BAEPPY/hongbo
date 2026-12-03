@@ -36,13 +36,15 @@ test('폴더 이름: 못 쓰는 글자를 바꾸고, 활동명·날짜를 확인
   assert.equal(activity.safeFolderName({ date: '2026-11-28', target: '3학년', activity: '감귤: 따기/체험?. ' }), '2026-11-28 3학년 감귤 따기 체험');
   assert.equal(activity.safeFolderName({ date: '2026-11-28', target: '', activity: '  학부모   연수 ' }), '2026-11-28 학부모 연수');
   assert.equal(activity.safeFolderName({ date: '2026-11-28', target: '3학년', activity: '가'.repeat(200) }).length, 80);
+  const cut = activity.safeFolderName({ date: '2026-11-28', target: '3학년', activity: '가'.repeat(64) + '. 나나나' });   // 80자에서 자른 끝이 점이면 Windows 탐색기가 못 연다
+  assert.equal(cut, '2026-11-28 3학년 ' + '가'.repeat(64));
   assert.throws(() => activity.safeFolderName({ date: '2026-11-28', target: '3학년', activity: ' ?/ ' }), /활동명을 적어 주세요/);
   assert.throws(() => activity.safeFolderName({ date: '11월 28일', target: '3학년', activity: '체험' }), /날짜를 확인해 주세요/);
   assert.throws(() => activity.safeFolderName({ date: '2026-13-40', target: '', activity: '체험' }), /날짜를 확인해 주세요/);
   assert.equal(activity.defaultDesc('감귤 따기 체험', 2), '감귤 따기 체험 사진 2');
 });
 
-test('사진 폴더를 정하지 않았으면 만들어서 쓴다', () => {
+test('사진 폴더를 정하지 않았으면 만들어서 쓴다. 정해 둔 폴더가 안 보이면 알린다', () => {
   const fallback = path.join(root, '문서', '홍보사진');
   const empty = Object.assign({}, cfg, { photoRoot: '' });
   const a = activity.ensurePhotoRoot(empty, fallback);
@@ -51,8 +53,9 @@ test('사진 폴더를 정하지 않았으면 만들어서 쓴다', () => {
   assert.ok(fs.existsSync(fallback));
   assert.equal(config.load().photoRoot, fallback);
   assert.equal(activity.ensurePhotoRoot(a.cfg, fallback).created, false);
-  const gone = activity.ensurePhotoRoot(Object.assign({}, cfg, { photoRoot: path.join(root, '없는 폴더') }), fallback);   // 지워진 폴더를 가리키고 있어도
-  assert.equal(gone.cfg.photoRoot, fallback);
+  // 정해 둔 폴더가 안 보이면(USB·네트워크 드라이브가 빠졌을 때) 몰래 다른 폴더로 바꾸지 않고 알린다
+  assert.throws(() => activity.ensurePhotoRoot(Object.assign({}, cfg, { photoRoot: path.join(root, '없는 폴더') }), fallback), /사진 폴더를 찾을 수 없습니다.*설정/);
+  assert.equal(config.load().photoRoot, fallback);
   cfg = config.save({ photoRoot });
 });
 
@@ -72,6 +75,31 @@ test('새 활동: 폴더와 메모를 만들고 사진을 복사한다. 못 쓰�
 
   assert.throws(() => activity.create(cfg, { date: '2026-11-28', target: '3학년', activity: '감귤 따기 체험', detail: '다른 내용' }), /같은 이름의 활동이 이미 있습니다/);
   assert.ok(fs.readFileSync(path.join(dir, '메모.txt'), 'utf8').includes('감귤을 땄다'));   // 덮어쓰지 않았다
+});
+
+test('적은 대상·활동명을 그대로 쓴다 (폴더 이름을 다시 풀어 "기부 캠페인"을 대상 "기부"로 읽지 않는다)', async () => {
+  const r = activity.create(cfg, { date: '2026-12-01', target: '', activity: '기부 캠페인', detail: '모금함을 만들었다' });
+  let d = activity.detail(cfg, r.name);
+  assert.deepEqual([d.target, d.activity, d.memo.missing], ['', '기부 캠페인', ['대상']]);
+  await assert.rejects(activity.makeDraft(cfg, r.name, {}), /메모에 대상을 적어 주세요/);
+  d = activity.saveMemo(cfg, r.name, '대상: 전교생\n내용: 모금함을 만들었다');
+  assert.deepEqual([d.target, d.activity, d.memo.missing], ['전교생', '기부 캠페인', []]);
+  const before = ai.requests.length;
+  await activity.makeDraft(cfg, r.name, {});
+  const input = JSON.stringify(ai.requests[before].json.messages);
+  assert.ok(input.includes('대상: 전교생') && input.includes('활동명: 기부 캠페인'), input.slice(0, 300));
+  const r2 = activity.create(cfg, { date: '2026-12-02', target: '3학년 2반', activity: '독서 토론', detail: '책을 읽고 토론했다' });
+  assert.deepEqual([activity.detail(cfg, r2.name).target, activity.detail(cfg, r2.name).activity], ['3학년 2반', '독서 토론']);
+});
+
+test('사진을 복사하다 실패한 파일은 건너뛰고 알린다 (활동은 만들어진다)', () => {
+  const orig = fs.copyFileSync;
+  fs.copyFileSync = (a, b) => { if (path.basename(a) === 'IMG_2.jpg') throw new Error('EIO: i/o error'); return orig(a, b); };
+  try {
+    const r = activity.create(cfg, { date: '2026-12-03', target: '4학년', activity: '복사 실패', detail: 'x', photos: [path.join(src, 'IMG_1.jpg'), path.join(src, 'IMG_2.jpg')] });
+    assert.deepEqual(r.skipped, ['IMG_2.jpg']);
+    assert.equal(activity.detail(cfg, r.name).photoCount, 1);
+  } finally { fs.copyFileSync = orig; }
 });
 
 test('활동 이름은 사진 폴더 바로 아래의 폴더여야 한다', () => {
@@ -131,6 +159,19 @@ test('메모를 고치면 초안이 낡았다고 알리고, 다시 만들 때 �
   assert.equal(again.draft.stale, false);
   const sent = JSON.stringify(ai.requests[before].json);
   assert.ok(sent.includes('둘째 문단을 짧게') && sent.includes('3개 학급 70명'));
+  // "둘째 문단"이 무엇인지 알 수 있게 지금 초안을 함께 보낸다. 수정 요청이 없으면 메모만으로 새로 쓴다
+  const input = JSON.stringify(ai.requests[before].json.messages);
+  assert.ok(input.includes('지금 초안') && input.includes('한라초 2학년, 안전체험관 현장체험학습 실시') && input.includes('심폐소생술 실습에 참여하였다'));
+  await activity.makeDraft(cfg, NAME, {});
+  assert.ok(!JSON.stringify(ai.requests[ai.requests.length - 1].json.messages).includes('지금 초안'));
+});
+
+test('메모장으로 고친 메모(줄 끝이 CRLF)를 그대로 저장해도 "메모가 바뀌었습니다"라고 하지 않는다', async () => {
+  const file = path.join(photoRoot, NAME, '메모.txt');
+  fs.writeFileSync(file, '대상: 3학년\r\n내용: 감귤을 땄다\r\n규모: 3개 학급 70명\r\n');
+  const d = await activity.makeDraft(cfg, NAME, {});
+  assert.equal(d.memo.text, '대상: 3학년\n내용: 감귤을 땄다\n규모: 3개 학급 70명');
+  assert.equal(activity.saveMemo(cfg, NAME, d.memo.text).draft.stale, false);
 });
 
 test('승인: 고른 사진과 설명이 승인 내용에 들어가고, 글을 고치면 승인이 풀린다', async () => {
@@ -155,6 +196,27 @@ test('승인: 고른 사진과 설명이 승인 내용에 들어가고, 글을 �
   assert.deepEqual([activity.unapprove(cfg, NAME).state, activity.detail(cfg, NAME).approved], ['drafted', null]);
 });
 
+test('뺀 사진은 승인이 풀려도 빠진 채로 남는다 (글을 고치거나 승인을 취소해도 다시 체크되지 않는다)', () => {
+  const d0 = activity.detail(cfg, NAME);
+  activity.approve(cfg, NAME, { title: d0.draft.title, body: d0.draft.body, photos: [2], descs: { 2: '귤을 따는 모습' } });
+  const picks = d => d.photos.map(p => [p.index, p.picked, p.desc]);
+  const want = [[1, false, '감귤 따기 체험 사진 1'], [2, true, '귤을 따는 모습']];
+  assert.deepEqual(picks(activity.saveDraft(cfg, NAME, { title: '글만 고침', body: d0.draft.body })), want);
+  assert.deepEqual(picks(activity.saveMemo(cfg, NAME, activity.detail(cfg, NAME).memo.text + '\n소감: 재미있었다')), want);
+  activity.approve(cfg, NAME, { title: '글만 고침', body: d0.draft.body, photos: [2], descs: { 2: '귤을 따는 모습' } });
+  assert.deepEqual(picks(activity.unapprove(cfg, NAME)), want);
+
+  // 승인하지 않고 체크만 바꿔도 기억한다
+  const s = activity.savePicks(cfg, NAME, { photos: [1], descs: { 1: '농장 전경', 2: '' } });
+  assert.deepEqual(picks(s), [[1, true, '농장 전경'], [2, false, '감귤 따기 체험 사진 2']]);
+  assert.deepEqual(picks(activity.savePicks(cfg, NAME, { photos: [], descs: {} })), [[1, false, '감귤 따기 체험 사진 1'], [2, false, '감귤 따기 체험 사진 2']]);   // 다 빼도 기억한다
+  activity.savePicks(cfg, NAME, { photos: [2, 7, 'x'], descs: {} });                                  // 없는 번호는 버린다
+  assert.deepEqual(activity.detail(cfg, NAME).photos.map(p => p.picked), [false, true]);
+  activity.approve(cfg, NAME, { title: '글만 고침', body: d0.draft.body, photos: [2] });
+  assert.throws(() => activity.savePicks(cfg, NAME, { photos: [1], descs: {} }), /승인 취소/);       // 승인한 뒤에는 승인을 취소해야 바꿀 수 있다
+  activity.unapprove(cfg, NAME);
+});
+
 test('사진을 더 넣으면 다시 준비해야 하고 승인이 풀린다. 같은 이름의 파일은 이름을 바꿔 넣는다', async () => {
   const d0 = activity.detail(cfg, NAME);
   activity.approve(cfg, NAME, { title: d0.draft.title, body: d0.draft.body, photos: [1] });
@@ -165,23 +227,72 @@ test('사진을 더 넣으면 다시 준비해야 하고 승인이 풀린다. �
   assert.deepEqual([d.photoCount, d.photosPrepared, d.state, d.approved], [3, false, 'drafted', null]);
   const p = await activity.preparePhotos(cfg, NAME, {});
   assert.deepEqual([p.photosPrepared, p.photos.length], [true, 3]);
+  assert.deepEqual(p.photos.map(x => [x.picked, x.desc]), [[true, '감귤 따기 체험 사진 1'], [true, '감귤 따기 체험 사진 2'], [true, '감귤 따기 체험 사진 3']]);   // 번호가 바뀌므로 고른 것·설명은 처음부터
 });
 
-test('올릴 사진 폴더: 승인한 사진만 모은다. 승인 전에는 게시용 사본 전체를 연다', () => {
-  const dir = path.join(photoRoot, NAME);
+test('올릴 사진 폴더: 승인한 사진만 모으고, 승인이 바뀌거나 풀리면 그 자리에서 맞춘다', () => {
+  const dir = path.join(photoRoot, NAME), out = path.join(dir, '올릴 사진');
   const all = activity.postFolder(cfg, NAME);
   assert.deepEqual([all.dir, all.approvedOnly, all.count], [path.join(dir, 'upload'), false, 3]);
   const d = activity.detail(cfg, NAME);
   activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [1, 3] });
+  assert.deepEqual(fs.readdirSync(out).sort(), ['01.jpg', '03.jpg']);               // 승인하는 순간 모은다. 화면의 사진 번호 그대로
   const f = activity.postFolder(cfg, NAME);
-  assert.deepEqual([f.dir, f.approvedOnly, f.count], [path.join(dir, '올릴 사진'), true, 2]);
-  assert.deepEqual(fs.readdirSync(f.dir).sort(), ['01.jpg', '03.jpg']);             // 화면의 사진 번호 그대로
+  assert.deepEqual([f.dir, f.approvedOnly, f.count], [out, true, 2]);
   activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [2] });
-  assert.deepEqual(fs.readdirSync(activity.postFolder(cfg, NAME).dir), ['02.jpg']); // 다시 승인하면 다시 모은다
+  assert.deepEqual(fs.readdirSync(out), ['02.jpg']);                                // 다시 승인하면 버튼을 누르지 않아도 바뀐다 (열어 둔 탐색기 창에 뺀 사진이 남지 않게)
   assert.equal(activity.detail(cfg, NAME).photoCount, 3);                           // 모은 폴더는 활동 사진으로 세지 않는다
   activity.unapprove(cfg, NAME);
+  assert.equal(fs.existsSync(out), false);                                          // 승인이 풀리면 지난 묶음을 남기지 않는다
   assert.equal(activity.postFolder(cfg, NAME).approvedOnly, false);
-  assert.equal(fs.existsSync(path.join(dir, '올릴 사진')), false);                   // 승인이 풀리면 지난 묶음을 남기지 않는다
+  activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [2] });
+  activity.saveDraft(cfg, NAME, { title: '글을 고치면 승인이 풀린다', body: d.draft.body });
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('읽을 수 없는 사진이 섞여 있어도 나머지로 계속한다', async () => {
+  const dir = path.join(photoRoot, NAME);
+  fs.writeFileSync(path.join(dir, 'IMG_0 깨진 사진.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));   // 이름순으로 맨 앞
+  const d = await activity.preparePhotos(cfg, NAME, {});
+  assert.equal(d.photosPrepared, true);
+  assert.deepEqual(d.photos.map(p => [p.index, p.name]), [[1, 'IMG_1 (2).jpg'], [2, 'IMG_1.jpg'], [3, 'IMG_2.jpg']]);
+  assert.deepEqual(d.photoProblems, { unreadable: ['IMG_0 깨진 사진.jpg'], over: 0 });
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'upload')).sort(), ['01.jpg', '02.jpg', '03.jpg']);
+  assert.equal(activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [1] }).state, 'approved');
+  activity.unapprove(cfg, NAME);
+  fs.unlinkSync(path.join(dir, 'IMG_0 깨진 사진.jpg'));
+  assert.deepEqual((await activity.preparePhotos(cfg, NAME, {})).photoProblems, { unreadable: [], over: 0 });
+});
+
+test('사진이 바뀌어 번호가 달라지면 승인을 푼다 (승인한 번호가 다른 사진을 가리키지 않게)', async () => {
+  const dir = path.join(photoRoot, NAME);
+  const d = activity.detail(cfg, NAME);
+  activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [2, 3], descs: { 2: '둘째' } });
+  await sharp({ create: { width: 400, height: 300, channels: 3, background: '#aa0000' } }).jpeg().toFile(path.join(dir, 'AAA 손으로 넣은 사진.jpg'));
+  const p = await activity.preparePhotos(cfg, NAME, {});
+  assert.deepEqual([p.state, p.approved, p.photos.length], ['drafted', null, 4]);
+  assert.equal(p.photos[1].desc, '감귤 따기 체험 사진 2');                              // 번호가 밀렸으니 적어 둔 설명도 지운다
+  assert.equal(fs.existsSync(path.join(dir, '올릴 사진')), false);
+  // 사진이 그대로면(AI 판정만 다시 할 때) 승인을 건드리지 않는다
+  activity.approve(cfg, NAME, { title: d.draft.title, body: d.draft.body, photos: [1] });
+  assert.equal((await activity.preparePhotos(cfg, NAME, {})).state, 'approved');
+  activity.unapprove(cfg, NAME);
+  fs.unlinkSync(path.join(dir, 'AAA 손으로 넣은 사진.jpg'));
+  await activity.preparePhotos(cfg, NAME, {});
+});
+
+test('사진은 "AI 로 얼굴이 크게 나온 사진 표시"를 켰을 때만 AI 회사로 간다', async () => {
+  const vision = await mockAnthropic(json => (JSON.stringify(json).includes('"type":"image"')
+    ? '{"facesCloseup": true, "people": 1, "blurry": false, "showsActivity": true, "caption": "얼굴"}' : require('./helpers').ARTICLE));
+  const url = process.env.ANTHROPIC_BASE_URL; process.env.ANTHROPIC_BASE_URL = vision.baseURL;
+  try {
+    const off = await activity.makeDraft(cfg, NAME, {});
+    assert.equal(vision.requests.filter(r => JSON.stringify(r.json).includes('"type":"image"')).length, 0);
+    assert.ok(off.photos.every(p => !p.faceCloseup));
+    const on = await activity.makeDraft(cfg, NAME, { rank: true });
+    assert.equal(vision.requests.filter(r => JSON.stringify(r.json).includes('"type":"image"')).length, 3);   // 사진 3장
+    assert.deepEqual(on.photos.map(p => p.faceCloseup), [true, true, true]);
+  } finally { process.env.ANTHROPIC_BASE_URL = url; await vision.close(); }
 });
 
 test('작은 사진: 긴 쪽 320 이하의 data URL', async () => {

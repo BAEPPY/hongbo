@@ -41,6 +41,18 @@ test('AI 판정이 있으면 얼굴 크게 나온 사진은 뒤로 보낸다', a
   } finally { await mock.close(); }
 });
 
+test('읽을 수 없는 사진과 한도를 넘는 사진은 빼고 적어 둔다', async () => {
+  const d2 = path.join(root, '사진', '2026-09-18 깨진 사진');
+  await makePhotos(d2, 3);
+  fs.writeFileSync(path.join(d2, 'IMG_0.jpg'), 'jpg 가 아님');
+  const r = await photos.prepare(d2, { photos: { max: 4, maxSide: 1600 } }, { limit: 2 });
+  assert.deepEqual(r.photos.map(p => [p.index, p.srcName, path.basename(p.out)]), [[1, 'IMG_1.jpg', '01.jpg'], [2, 'IMG_2.jpg', '02.jpg']]);
+  assert.deepEqual(r.skipped, [{ name: 'IMG_0.jpg', reason: 'unreadable' }, { name: 'IMG_3.jpg', reason: 'limit' }]);
+  assert.deepEqual(r.sources, ['IMG_0.jpg', 'IMG_1.jpg', 'IMG_2.jpg', 'IMG_3.jpg']);
+  assert.deepEqual(fs.readdirSync(path.join(d2, 'upload')).sort(), ['01.jpg', '02.jpg']);
+  assert.equal(photos.MAX_PHOTOS, 99);
+});
+
 test('사진이 없으면 안내 오류', async () => {
   const empty = path.join(root, '사진', '2026-09-19 빈 폴더'); fs.mkdirSync(empty, { recursive: true });
   await assert.rejects(photos.prepare(empty, {}, {}), /사진이 없습니다/);

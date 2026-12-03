@@ -66,7 +66,7 @@
         <div class="row between"><h3 id="act-name"></h3><span id="act-state" class="badge"></span></div>
         <label class="block">메모 (한 줄에 "항목: 내용". 대상과 내용은 꼭 있어야 합니다)
           <textarea id="act-memo" rows="6"></textarea></label>
-        <p class="note">더 적을 수 있는 항목: 규모, 강사, 목적, 소감, 발언, 문단(3·4·5), 연구학교(예).</p>
+        <p class="note">더 적을 수 있는 항목: 규모, 강사, 목적, 소감, 발언, 문단(3·4·5), 연구학교(예). 메모와 글은 고친 뒤 다른 곳을 누르면 저장됩니다.</p>
         <div class="row"><button type="button" id="act-memo-save">메모 저장</button><span id="act-missing" class="warn-text"></span></div>
       </div>
 
@@ -74,7 +74,7 @@
         <h3>글</h3>
         <div class="row">
           <button type="button" id="act-draft" class="primary">초안 만들기</button>
-          <input type="text" id="act-note" size="40" placeholder="고칠 점 (예: 둘째 문단을 짧게)" autocomplete="off">
+          <input type="text" id="act-note" size="40" placeholder="고칠 점 (예: 둘째 문단을 짧게)" title="적고 누르면 지금 글을 고쳐 줍니다. 비워 두면 메모로 새로 씁니다." autocomplete="off">
         </div>
         <label class="check"><input type="checkbox" id="act-rank"> AI 로 얼굴이 크게 나온 사진 표시 (켜면 사진이 AI 회사로 전송됩니다)</label>
         <p id="act-busy" class="note"></p>
@@ -92,9 +92,12 @@
       <div class="box">
         <h3>사진 (체크한 것만 올립니다. 얼굴이 크게 나온 사진은 빼 주세요)</h3>
         <div id="act-photos" class="cards"></div>
+        <p id="act-photo-problems" class="warn-text"></p>
         <div class="row">
+          <button type="button" id="act-prepare" hidden>사진 준비</button>
           <button type="button" id="act-add-photos">사진 더 넣기</button>
           <button type="button" id="act-open-upload">게시용 사진 폴더 열기</button>
+          <button type="button" id="act-open-dir">활동 폴더 열기</button>
           <span class="muted">게시용 사진은 크기를 줄이고 위치 정보를 지운 사본입니다.</span>
         </div>
       </div>
